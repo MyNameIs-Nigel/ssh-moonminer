@@ -33,14 +33,22 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # gitleaks scans history
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
+          cache-dependency-path: |
+            go.sum
+            build/litestream/go.sum
       - name: govulncheck
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
           govulncheck ./...
+      - name: govulncheck (litestream build module)
+        # litestream ships in the image but is its own module, which `./...`
+        # does not reach.
+        working-directory: build/litestream
+        run: govulncheck github.com/benbjohnson/litestream/cmd/litestream
       - name: gitleaks
         # Host keys and the router's proxy key must never enter history.
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
@@ -62,5 +70,8 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           for result in $RESULTS; do
-            test "$result" = success
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::a required CI job ended $result"; exit 1 ;;
+            esac
           done
