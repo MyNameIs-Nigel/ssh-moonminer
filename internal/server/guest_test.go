@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"charm.land/ssh"
 	"charm.land/wish/v2/testsession"
-	"github.com/charmbracelet/ssh"
 	gossh "golang.org/x/crypto/ssh"
 
 	"github.com/mynameis-nigel/ssh-moonminer/internal/config"
