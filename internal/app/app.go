@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/charmbracelet/ssh"
+	"charm.land/ssh"
 
 	"github.com/mynameis-nigel/ssh-moonminer/internal/config"
 	"github.com/mynameis-nigel/ssh-moonminer/internal/content"

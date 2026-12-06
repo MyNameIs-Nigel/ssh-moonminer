@@ -1,8 +1,7 @@
 name: Verify
 
-# The test contract, defined once so the gate on main can never drift weaker
-# than the gate on branches. CI calls it today; Release still runs its own
-# inline copy until the release pipeline is moved onto it.
+# The test contract, defined once and called by both CI and Release, so the
+# gate on main can never drift weaker than the gate on branches.
 
 on:
   workflow_call:
@@ -28,17 +27,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
+          cache-dependency-path: |
+            go.sum
+            build/litestream/go.sum
       - name: Check workflows
         run: |
           GOBIN="$RUNNER_TEMP/bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           "$RUNNER_TEMP/bin/actionlint"
       - name: Check rollout scripts
         run: |
-          shellcheck entrypoint.sh scripts/deploy/remote-deploy.sh scripts/restore-drill/*.sh
+          shellcheck entrypoint.sh scripts/ci/*.sh scripts/deploy/remote-deploy.sh scripts/restore-drill/*.sh
           python3 scripts/deploy/test_deploy.py
       - name: gofmt
         run: |
@@ -54,6 +56,9 @@ jobs:
         run: go mod tidy -diff
       - name: module checksums verify
         run: go mod verify
+      - name: Verify Litestream module checksums
+        working-directory: build/litestream
+        run: go mod verify
       - name: build
         run: go build ./...
       - name: Verify build-injected version
@@ -68,11 +73,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # only-new-issues needs the merge base
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
-      - uses: golangci/golangci-lint-action@d583c34f0599d37dbac4a198b9c83201be380893 # v9.3.0
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.15.0
           # A ratchet, as in ssh-farm: new and changed code must be clean, and
@@ -89,7 +94,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -103,7 +108,7 @@ jobs:
           fi
 
   image:
-    name: container build
+    name: container smoke test
     if: ${{ inputs.build-image }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -116,10 +121,11 @@ jobs:
         with:
           context: .
           platforms: linux/amd64
-          push: false
+          load: true
           provenance: false
           tags: ssh-moonminer:ci
           build-args: |
             VERSION=0.0.0-ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - run: scripts/ci/smoke-image.sh ssh-moonminer:ci 0.0.0-ci
