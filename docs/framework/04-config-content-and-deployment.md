@@ -88,10 +88,9 @@ default slot, autosave ≥ 1s, policy enum. `Load()` returns
   `go build -trimpath -ldflags="-s -w"`. Mirror `../ssh-farm/Dockerfile`'s
   build stage, including its `restore-check`-style pattern if a
   durability-drill CLI is added later (tests/02, post-MVP for this game).
-- **Litestream stage**: pull `litestream/litestream:0.5.12` (pin the exact
-  version, same as farm). There is no `mc` stage any more
-  as separate `FROM ... AS` stages purely to copy their static binaries into
-  the runtime stage — no compilation of either.
+- **Litestream stage**: build from source at the version pinned in
+  `build/litestream/go.mod` (v0.5.19), same as farm — the Dockerfile's
+  litestream stage says why. There is no `mc` stage any more.
 - **Run stage**: `alpine:3.22`, **not distroless** — per the canonical fleet
   doc, the entrypoint needs a real shell (`sh`) to run `litestream`
   before handing off to the game binary. `apk add ca-certificates`, create a
