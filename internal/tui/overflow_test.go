@@ -53,7 +53,7 @@ func TestResponsiveHitboxesFollowRenderedControls(t *testing.T) {
 			out := g.View().Content
 			assertHitboxAtText(t, g, out, g.content.Worlds[0].Name, "world:0")
 			assertHitboxAtText(t, g, out, "REFUEL", "svc:refuel")
-			assertHitboxAtText(t, g, out, "SHIPYARD", "btn:shipyard")
+			assertHitboxAtText(t, g, out, "[E] SHIPYARD", "btn:shipyard")
 		})
 
 		t.Run(vp.String()+"/shipyard", func(t *testing.T) {

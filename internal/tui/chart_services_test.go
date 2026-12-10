@@ -212,9 +212,9 @@ func TestChartNavigationClicksAndKeys(t *testing.T) {
 func TestChartOfflineMouseActions(t *testing.T) {
 	g := newChartGame(t, 80, 24)
 	g.snap.State.WorldIdx = 1
-	for _, tc := range []struct{ label, id string }{{"REFUEL", "svc:refuel"}, {"REPAIR", "svc:repair"}, {"SELL CARGO", "svc:sell"}, {"SHIPYARD", "btn:shipyard"}, {"[J] CERTIFY", "svc:certify"}, {"[H] HAULER FERRY", "svc:ferry"}} {
+	for _, tc := range []struct{ label, id string }{{"REFUEL", "svc:refuel"}, {"REPAIR", "svc:repair"}, {"SELL CARGO", "svc:sell"}, {"[E] SHIPYARD", "btn:shipyard"}, {"[J] CERTIFY", "svc:certify"}, {"[H] HAULER FERRY", "svc:ferry"}} {
+		g.flash.text = "" // the previous rejection's toast would cover the footer links
 		b := chartControl(t, g, tc.label, tc.id)
-		g.flash.text = ""
 		g.updateClick(tea.MouseClickMsg{X: b.X, Y: b.Y})
 		if g.scr != scrChart || g.overlay != ovNone || g.flash.text == "" {
 			t.Fatalf("offline %s was not rejected", tc.id)

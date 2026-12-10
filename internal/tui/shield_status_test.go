@@ -22,8 +22,12 @@ func TestShieldStatusAppearsInGlobalHUDButNotPortServices(t *testing.T) {
 	g, _ := shieldStatusGame(t)
 	g.scr = scrChart
 
+	if bar := g.renderStatusBar(g.contentWidth()); !strings.Contains(bar, "SHD 30/30") {
+		t.Fatalf("Ops Console status bar should show shield charge, got:\n%s", bar)
+	}
+	g.scr = scrBelt
 	if hud := g.renderChrome(); !strings.Contains(hud, "SHD 30/30") {
-		t.Fatalf("global HUD should show shield charge, got:\n%s", hud)
+		t.Fatalf("cockpit HUD should show shield charge, got:\n%s", hud)
 	}
 	if dock := g.renderChart(); strings.Contains(dock, "SHIELD") || strings.Contains(dock, "CHARGED") {
 		t.Fatalf("port services should omit redundant shield status, got:\n%s", dock)

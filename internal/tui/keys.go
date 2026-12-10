@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"strings"
+
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	"charm.land/lipgloss/v2"
@@ -44,6 +46,12 @@ var keys = struct {
 
 	// Ship's log
 	LogBack key.Binding
+
+	// Ops Console tabs and the port
+	Tabs, PortUse, PortBack key.Binding
+
+	// Scrolling views
+	PageUp, PageDown, Top, Bottom key.Binding
 
 	// Run summary
 	Continue, SummaryDock, Respawn key.Binding
@@ -90,7 +98,16 @@ var keys = struct {
 	YardActivate: bind([]string{"enter", "space", " "}, "enter", "buy/pick"),
 	YardRemove:   bind([]string{"x", "backspace", "delete"}, "x", "remove"),
 
-	LogBack: bind([]string{"esc", "q", "x"}, "esc", "back to chart"),
+	LogBack: bind([]string{"esc", "q", "x"}, "esc", "chart"),
+
+	Tabs:     bind([]string{"1", "2", "3", "4"}, "1-4", "tabs"),
+	PortUse:  bind([]string{"enter", "space", " "}, "enter", "use"),
+	PortBack: bind([]string{"esc", "q"}, "esc", "chart"),
+
+	PageUp:   bind([]string{"pgup", "b"}, "pgup", "page up"),
+	PageDown: bind([]string{"pgdown", "f", "space", " "}, "pgdn", "page"),
+	Top:      bind([]string{"home", "g"}, "home", "top"),
+	Bottom:   bind([]string{"end", "G"}, "end", "bottom"),
 
 	Continue:    bind([]string{"enter", "e"}, "enter", "return to belt"),
 	SummaryDock: bind([]string{"q"}, "q", "dock at port"),
@@ -131,6 +148,33 @@ func keybarLine(status string, width int, bindings ...key.Binding) string {
 		out = ansi.Truncate(out, width, "…")
 	}
 	return out
+}
+
+// scrollbar draws a one-column track with a thumb sized to the visible share
+// of total lines, or blank space when everything fits.
+func scrollbar(total, visible, offset int, ascii bool) string {
+	rows := make([]string, visible)
+	track, thumb := "│", "┃"
+	if ascii {
+		track, thumb = "|", "#"
+	}
+	if total <= visible || visible <= 0 {
+		for i := range rows {
+			rows[i] = " "
+		}
+		return strings.Join(rows, "\n")
+	}
+	size := max(1, visible*visible/total)
+	maxOff := total - visible
+	start := (visible - size) * offset / maxOff
+	for i := range rows {
+		if i >= start && i < start+size {
+			rows[i] = theme.Bright.Render(thumb)
+		} else {
+			rows[i] = theme.LineStyle.Render(track)
+		}
+	}
+	return strings.Join(rows, "\n")
 }
 
 // keybar is a screen's keybar content: an optional styled status message and

@@ -263,6 +263,17 @@ func responsiveRenderVariants() []responsiveRenderVariant {
 			departResponsiveTestGame(t, g)
 			return g
 		}},
+		{name: "port-docked", anchors: []string{"PORT SERVICES", "Sell cargo", "Hauler ferry", "DOCKED"}, build: func(t testing.TB, w, h int) *Game {
+			g := base(t, w, h)
+			g.scr = scrPort
+			return g
+		}},
+		{name: "port-offline", anchors: []string{"PORT SERVICES — OFFLINE", "IN BELT"}, build: func(t testing.TB, w, h int) *Game {
+			g := base(t, w, h)
+			departResponsiveTestGame(t, g)
+			g.scr = scrPort
+			return g
+		}},
 		{name: "shipyard-owned", anchors: []string{"HANGAR", "STATUS", "INTERNAL"}, build: func(t testing.TB, w, h int) *Game {
 			g := base(t, w, h)
 			g.scr = scrShipyard

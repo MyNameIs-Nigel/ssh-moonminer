@@ -31,3 +31,6 @@ func (r *Registry) At(x, y int) (Box, bool) {
 
 // Clear resets for next frame.
 func (r *Registry) Clear() { r.boxes = r.boxes[:0] }
+
+// All returns the registered boxes in registration order.
+func (r *Registry) All() []Box { return append([]Box(nil), r.boxes...) }

@@ -173,7 +173,7 @@ func TestChartServiceHitboxesAlignWithFinalViewport(t *testing.T) {
 		g := newResponsiveTestGame(t, 80, h)
 		out := g.View().Content
 		assertHitboxAtText(t, g, out, "REFUEL", "svc:refuel")
-		assertHitboxAtText(t, g, out, "SHIPYARD", "btn:shipyard")
+		assertHitboxAtText(t, g, out, "[E] SHIPYARD", "btn:shipyard")
 	}
 }
 

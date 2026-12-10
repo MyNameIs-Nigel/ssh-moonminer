@@ -41,6 +41,7 @@ func TestMiningChromeAlwaysShowsLiveCargo(t *testing.T) {
 	g := newChartGame(t, 80, 24)
 	g.snap.State.CargoUnits = 123
 	g.snap.State.Run = &sim.ActiveRun{HeldUnits: 77, MinedUnits: 77}
+	g.scr = scrMining
 	out := ansi.Strip(g.renderChrome())
 	if !strings.Contains(out, "CARGO 200/1400") {
 		t.Fatalf("shared nav did not show combined cargo: %q", out)

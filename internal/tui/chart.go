@@ -93,6 +93,8 @@ func (g *Game) renderScreen() string {
 	switch g.scr {
 	case scrChart:
 		return g.renderChart()
+	case scrPort:
+		return g.renderPort()
 	case scrShipyard:
 		return g.renderShipyard()
 	case scrBelt:
@@ -205,9 +207,9 @@ func (g *Game) renderChart() string {
 		theme.Panel(chartTitle, leftW, panelH, leftBody, accent),
 		theme.Panel(servicesTitle, rightW, panelH, rightBody, accent),
 	)
-	bar := g.renderKeybar("", keys.Up, keys.Fly, keys.Sell, keys.Shipyard, keys.Log, keys.Tweaks, keys.Help, keys.Quit)
+	bar := g.renderKeybar("", keys.Up, keys.Fly, keys.Tabs, keys.Tweaks, keys.Help, keys.Quit)
 	if !docked {
-		bar = g.renderKeybar("", keys.ReturnBelt, keys.Log, keys.Tweaks, keys.Help, keys.Quit)
+		bar = g.renderKeybar("", keys.ReturnBelt, keys.Tabs, keys.Tweaks, keys.Help, keys.Quit)
 	}
 	return body + "\n" + bar
 }
@@ -264,6 +266,23 @@ func (g *Game) updateClick(m tea.MouseClickMsg) []tea.Cmd {
 			return g.keySummary("enter")
 		case "btn:summary:dock":
 			return g.keySummary("q")
+		}
+
+		switch {
+		case strings.HasPrefix(b.ID, "tab:"):
+			if idx, ok := b.Data.(int); ok {
+				g.switchTab(menuTabs[idx].key)
+			}
+			return nil
+		case strings.HasPrefix(b.ID, "port:"):
+			if idx, ok := b.Data.(int); ok {
+				services := g.portServices()
+				if idx < len(services) {
+					g.portSel = idx
+					return g.activatePortService(services[idx])
+				}
+			}
+			return nil
 		}
 
 		// Lists: single click selects, double click activates.
@@ -335,6 +354,11 @@ func (g *Game) updateWheel(m tea.MouseWheelMsg) []tea.Cmd {
 			return g.keyLog("up")
 		}
 		return g.keyLog("down")
+	case scrPort:
+		if delta < 0 {
+			return g.keyPort("up")
+		}
+		return g.keyPort("down")
 	}
 	return nil
 }

@@ -37,6 +37,7 @@ const (
 	scrShipyard
 	scrDeath
 	scrJump
+	scrPort
 )
 
 type overlay int
@@ -99,6 +100,7 @@ type Game struct {
 	worldSel       int
 	rockSel        int
 	logScroll      int
+	portSel        int
 
 	// Shipyard screen navigation state (internal/tui/shipyard.go).
 	shipyardPane      int
@@ -424,9 +426,14 @@ func (g *Game) updateKey(m tea.KeyPressMsg) []tea.Cmd {
 		}
 		return nil
 	}
+	if isMenuScreen(g.scr) && g.switchTab(k) {
+		return nil
+	}
 	switch g.scr {
 	case scrChart:
 		return g.keyChart(k)
+	case scrPort:
+		return g.keyPort(k)
 	case scrShipyard:
 		return g.keyShipyard(k)
 	case scrBelt:
@@ -528,6 +535,9 @@ func (g *Game) View() tea.View {
 		default:
 			frame = g.compositeView(g.renderChrome() + "\n" + g.renderScreen())
 		}
+		if g.scr != scrDeath {
+			frame = g.renderToast(frame)
+		}
 		if g.overlay == ovGuestQuit || g.overlay == ovKicked {
 			if g.scr == scrJump || g.scr == scrDeath || g.combatIntroActive {
 				frame = g.compositeView(frame)
@@ -569,6 +579,9 @@ func (g *Game) screenAccent() string {
 }
 
 func (g *Game) renderChrome() string {
+	if isMenuScreen(g.scr) {
+		return g.renderTabs()
+	}
 	st := g.snap.State
 	fuelAmount := sim.FuelAmount(&st, g.content)
 	fuelPct := fuelAmount / sim.TankSize(&st, g.content) * 100
@@ -659,17 +672,15 @@ func (g *Game) renderKeybar(status string, bindings ...key.Binding) string {
 	}
 	marker := theme.ShipMarker(shipClass)
 	avail := g.contentWidth() - lipgloss.Width(marker)
-	var bar string
-	if g.flash.text == "" {
-		bar = keybarLine(status, avail, bindings...)
-	} else {
-		bar = ansi.Truncate(theme.Red.Render(g.flash.text), avail, "…")
-	}
+	bar := keybarLine(status, avail, bindings...)
 	pad := g.contentWidth() - lipgloss.Width(bar) - lipgloss.Width(marker)
 	if pad < 0 {
 		pad = 0
 	}
 	bar = bar + strings.Repeat(" ", pad) + marker
+	if isMenuScreen(g.scr) {
+		return g.renderStatusBar(g.contentWidth()) + "\n" + bar
+	}
 	accent := g.screenAccent()
 	ruleStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(accent)).Faint(true)
 	return ruleStyle.Render(strings.Repeat("─", g.contentWidth())) + "\n" + bar
