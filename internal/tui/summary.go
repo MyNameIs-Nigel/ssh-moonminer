@@ -14,8 +14,7 @@ func (g *Game) keySummary(k string) []tea.Cmd {
 	if g.lastOutcome != nil && g.lastOutcome.Kind == sim.OutcomeShipLost {
 		// No belt to return to — the ship, its cargo, and its upgrades are
 		// gone and the pilot has already respawned at the local dock.
-		switch {
-		case is(k, keys.Respawn):
+		if is(k, keys.Respawn) {
 			snap, _ := g.sess.Dock(g.now)
 			g.scr = scrChart
 			g.lastOutcome = nil

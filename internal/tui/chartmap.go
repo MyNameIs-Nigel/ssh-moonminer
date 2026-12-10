@@ -480,7 +480,8 @@ func (g *Game) renderSystemCard(w, h int) []string {
 		}
 	}
 	lines = append(lines, cardRowWrap("LANES", strings.Join(lanes, " · "), theme.TxtStyle, w)...)
-	status, statusC := g.systemStatus(sys)
+	_, statusC := g.systemStatus(sys)
+	var status string
 	if sys.ID == st.SystemID {
 		status = "you are docked here"
 		if !st.IsDocked() {

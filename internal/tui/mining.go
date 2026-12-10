@@ -22,8 +22,7 @@ func (g *Game) keyMining(m tea.KeyPressMsg) []tea.Cmd {
 	}
 	switch run.Phase {
 	case sim.PhaseMining:
-		switch {
-		case is(k, keys.Bail):
+		if is(k, keys.Bail) {
 			snap, err := g.sess.BailOrDepart(g.now)
 			return g.refreshSnap(snap, err)
 		}
