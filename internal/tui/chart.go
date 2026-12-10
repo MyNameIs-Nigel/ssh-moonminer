@@ -23,27 +23,27 @@ func (g *Game) keyChart(k string) []tea.Cmd {
 	// service they did not fly back to buy.
 	// See docs/framework/05-reconnect-and-location-restore.md.
 	if !st.IsDocked() {
-		switch k {
-		case "enter", " ":
+		switch {
+		case is(k, keys.ReturnBelt):
 			g.scr = scrBelt
 			g.rockSel = 0
 			return nil
-		case "f", "r", "c", "i", "e", "j", "h":
+		case is(k, keys.Refuel, keys.Repair, keys.Sell, keys.Insurance, keys.Shipyard, keys.Certify, keys.Ferry):
 			g.setFlash("STILL IN BELT — RETURN TO BELT, THEN [Q] DOCK")
 			return nil
 		}
 	}
-	switch k {
-	case "up", "w":
+	switch {
+	case is(k, keys.Up):
 		g.worldSel = (g.worldSel - 1 + n) % n
-	case "down", "s":
+	case is(k, keys.Down):
 		g.worldSel = (g.worldSel + 1) % n
-	case "j":
+	case is(k, keys.Certify):
 		g.overlay = ovCertify
-	case "h":
+	case is(k, keys.Ferry):
 		g.ferrySel = 0
 		g.overlay = ovFerry
-	case "enter", " ":
+	case is(k, keys.Fly):
 		if w := g.content.WorldByIndex(g.worldSel); w != nil && w.SystemID != st.SystemID {
 			g.openJumpConfirm()
 			return nil
@@ -57,33 +57,33 @@ func (g *Game) keyChart(k string) []tea.Cmd {
 			g.rockSel = 0
 		}
 		return g.refreshSnap(snap, err)
-	case "f":
+	case is(k, keys.Refuel):
 		snap, err := g.sess.Refuel(g.now)
 		return g.refreshSnap(snap, err)
-	case "r":
+	case is(k, keys.Repair):
 		snap, err := g.sess.Repair(g.now)
 		return g.refreshSnap(snap, err)
-	case "c":
+	case is(k, keys.Sell):
 		snap, err := g.sess.SellCargo(g.now)
 		return g.refreshSnap(snap, err)
-	case "e":
+	case is(k, keys.Shipyard):
 		g.scr = scrShipyard
 		g.shipyardPane = 0
-	case "x":
+	case is(k, keys.Log):
 		g.scr = scrLog
-	case "i":
+	case is(k, keys.Insurance):
 		if sim.InsuranceEligible(&st, g.content) {
 			snap, err := g.sess.Insurance(g.now)
 			return g.refreshSnap(snap, err)
 		}
-	case "z":
+	case is(k, keys.Tweaks):
 		if g.overlay == ovTweaks {
 			g.overlay = ovNone
 		} else {
 			g.tweaksSel = 0
 			g.overlay = ovTweaks
 		}
-	case "q":
+	case is(k, keys.Quit):
 		return g.requestQuit()
 	}
 	return nil
@@ -205,11 +205,11 @@ func (g *Game) renderChart() string {
 		theme.Panel(chartTitle, leftW, panelH, leftBody, accent),
 		theme.Panel(servicesTitle, rightW, panelH, rightBody, accent),
 	)
-	hint := "W/S SELECT · ENTER FLY · C SELL · E YARD · X LOG · Z TWEAKS · ? HELP · Q QUIT"
+	bar := g.renderKeybar("", keys.Up, keys.Fly, keys.Sell, keys.Shipyard, keys.Log, keys.Tweaks, keys.Help, keys.Quit)
 	if !docked {
-		hint = "ENTER RETURN TO BELT · X LOG · Z TWEAKS · ? HELP · Q QUIT"
+		bar = g.renderKeybar("", keys.ReturnBelt, keys.Log, keys.Tweaks, keys.Help, keys.Quit)
 	}
-	return body + "\n" + g.renderKeybar(hint)
+	return body + "\n" + bar
 }
 
 const doubleClickMS = 400

@@ -93,20 +93,20 @@ func (g *Game) keyCombat(m tea.KeyPressMsg) []tea.Cmd {
 	if run == nil || run.Phase != sim.PhaseCombat {
 		return nil
 	}
-	switch k {
-	case "f":
+	switch {
+	case is(k, keys.Fire):
 		if !sim.HasPulseLaser(&g.snap.State) {
 			return nil
 		}
 		snap, err := g.sess.FireWeapons(g.now)
 		return g.refreshSnap(snap, err)
-	case "g":
+	case is(k, keys.Missile):
 		if !sim.HasMissileLauncher(&g.snap.State) {
 			return nil
 		}
 		snap, err := g.sess.FireMissile(g.now)
 		return g.refreshSnap(snap, err)
-	case "q":
+	case is(k, keys.Escape):
 		snap, err := g.sess.CombatEscape(g.now)
 		return g.refreshSnap(snap, err)
 	}
@@ -332,27 +332,18 @@ func (g *Game) renderCombat(st *sim.State, run *sim.ActiveRun) string {
 	scope := theme.Panel("TACTICAL SCOPE", rightW, panelH,
 		g.renderCombatScope(cs, scopeInnerW, scopeInnerH), theme.Accent(theme.HueAmber))
 
-	hint := "Q BAIL"
+	bar := keybar{}
 	if pulseArmed {
-		hint = "F PULSE · Q BAIL"
+		bar.keys = append(bar.keys, keys.Fire)
 	}
 	if missileFitted {
-		if pulseArmed {
-			hint = "F PULSE · G MISSILE · Q BAIL"
-		} else {
-			hint = "G MISSILE · Q BAIL"
-		}
+		bar.keys = append(bar.keys, keys.Missile)
 	}
 	if cs.EscapeStarted {
-		hint = "ESCAPE BURN RUNNING"
-		if pulseArmed && missileFitted {
-			hint = "F PULSE · G MISSILE · ESCAPE BURN RUNNING"
-		} else if pulseArmed {
-			hint = "F PULSE · ESCAPE BURN RUNNING"
-		} else if missileFitted {
-			hint = "G MISSILE · ESCAPE BURN RUNNING"
-		}
+		bar.status = theme.Amber.Render("ESCAPE BURN RUNNING")
+	} else {
+		bar.keys = append(bar.keys, keys.Escape)
 	}
 
-	return g.renderMiningRunSplit(scrollTop, pinned, scope, hint, hits, nil)
+	return g.renderMiningRunSplit(scrollTop, pinned, scope, bar, hits, nil)
 }

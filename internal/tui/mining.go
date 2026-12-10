@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -21,8 +22,8 @@ func (g *Game) keyMining(m tea.KeyPressMsg) []tea.Cmd {
 	}
 	switch run.Phase {
 	case sim.PhaseMining:
-		switch k {
-		case "q":
+		switch {
+		case is(k, keys.Bail):
 			snap, err := g.sess.BailOrDepart(g.now)
 			return g.refreshSnap(snap, err)
 		}
@@ -34,14 +35,14 @@ func (g *Game) keyMining(m tea.KeyPressMsg) []tea.Cmd {
 			return g.refreshSnap(snap, err)
 		}
 	case sim.PhaseTribute:
-		switch k {
-		case "x":
+		switch {
+		case is(k, keys.Drop):
 			snap, err := g.sess.AcceptTribute(g.now)
 			return g.refreshSnap(snap, err)
-		case "r", "esc":
+		case is(k, keys.Refuse):
 			snap, err := g.sess.RefuseTribute(g.now)
 			return g.refreshSnap(snap, err)
-		case "f":
+		case is(k, keys.Fight):
 			if !sim.HasWeapon(&g.snap.State) {
 				return nil
 			}
@@ -59,7 +60,7 @@ func (g *Game) keyMining(m tea.KeyPressMsg) []tea.Cmd {
 
 // Bubble Tea identifies physical space-bar presses as "space". Keep the
 // literal-space form too because the shipyard mouse hitbox synthesizes it.
-func isSkillCheckKey(k string) bool { return k == "e" || k == "space" || k == " " }
+func isSkillCheckKey(k string) bool { return is(k, keys.Fracture) }
 
 func (g *Game) renderMining() string {
 	st := g.snap.State
@@ -199,21 +200,21 @@ func (g *Game) renderDrilling(st *sim.State, run *sim.ActiveRun, ast *sim.Astero
 	bodyH := g.bodyHeight()
 	viewport, activePoint := g.renderAsteroidViewport(st, run, rightW, bodyH)
 
-	hint := "Q BAIL"
+	bar := keybar{keys: []key.Binding{keys.Bail}}
 	if depleted {
-		hint = "Q DEPART"
+		bar.keys = []key.Binding{keys.Depart}
 	}
 	if cargoFull {
-		hint = "HOLD FULL — Q BAIL"
+		bar.status = theme.Amber.Render("HOLD FULL")
 	}
 	if run.SkillCheck != nil {
-		hint = "E/SPACE FRACTURE PRESSURE POINT · " + hint
+		bar.keys = append([]key.Binding{keys.Fracture}, bar.keys...)
 	}
 	if fuelPct <= 0 {
-		hint = theme.Red.Render("▼ TANKS DRY — DRILL PAUSED, DECIDE NOW")
+		bar.status = theme.Red.Render("▼ TANKS DRY — DRILL PAUSED, DECIDE NOW")
 	}
 
-	return g.renderMiningRunSplit(leftLines[:actionRow], []string{actionLine}, viewport, hint, []miningHit{
+	return g.renderMiningRunSplit(leftLines[:actionRow], []string{actionLine}, viewport, bar, []miningHit{
 		{scroll: true, row: skillRow, line: "PRESSURE POINT ACTIVE", id: "btn:skillcheck", data: nil},
 		{pinned: true, row: 0, line: actionLine, id: "btn:bail", data: nil},
 	}, func(leftW, rightW, bodyH, topScroll int) {
@@ -244,7 +245,7 @@ type miningHit struct {
 // renderMiningRunSplit lays out the shared STATUS-ACTIONS / TACTICAL split used
 // by every mining-run phase renderer. scrollTop scrolls inside the column;
 // pinnedBottom rows stay visible at the foot.
-func (g *Game) renderMiningRunSplit(scrollTop, pinnedBottom []string, rightViewport, hint string, hits []miningHit, wideHits func(leftW, rightW, bodyH, topScroll int)) string {
+func (g *Game) renderMiningRunSplit(scrollTop, pinnedBottom []string, rightViewport string, bar keybar, hits []miningHit, wideHits func(leftW, rightW, bodyH, topScroll int)) string {
 	leftW, rightW := g.miningColumnWidths()
 	bodyH := g.bodyHeight()
 	leftLines, topScroll := layoutPinnedColumn(scrollTop, pinnedBottom, leftW, bodyH)
@@ -268,7 +269,7 @@ func (g *Game) renderMiningRunSplit(scrollTop, pinnedBottom []string, rightViewp
 		wideHits(leftW, rightW, bodyH, topScroll)
 	}
 	body := lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(leftLines, "\n"), rightViewport)
-	return g.renderBottomKeybar(body, hint)
+	return g.renderBottomKeybar(body, bar.status, bar.keys...)
 }
 
 func fitMiningColumn(lines []string, width int) []string {
@@ -506,19 +507,19 @@ func (g *Game) renderTribute(st *sim.State, run *sim.ActiveRun, name string, tie
 		{pinned: true, row: 0, line: dropBtn, id: "btn:tribute:accept", data: nil},
 		{pinned: true, row: 1, line: refuseBtn, id: "btn:tribute:refuse", data: nil},
 	}
-	hint := "X DROP CARGO · R REFUSE / RUN"
+	bar := keybar{keys: []key.Binding{keys.Drop, keys.Refuse}}
 	fightBtn := ""
 	if armed {
 		odds := int(math.Round(sim.EstimateOddsForRun(st, g.content, run) * 100))
 		fightBtn = theme.Button("F", fmt.Sprintf("FIGHT — EST. ODDS %d%%", odds), "", true, theme.HueRed)
 		pinned = append(pinned, fightBtn)
 		hits = append(hits, miningHit{pinned: true, row: 2, line: fightBtn, id: "btn:tribute:fight", data: nil})
-		hint = "X DROP CARGO · R REFUSE / RUN · F FIGHT"
+		bar.keys = append(bar.keys, keys.Fight)
 	}
 	_, rightW := g.miningColumnWidths()
 	bodyH := g.bodyHeight()
 	viewport, _ := g.renderAsteroidViewport(st, run, rightW, bodyH)
-	return g.renderMiningRunSplit(lines, pinned, viewport, hint, hits, nil)
+	return g.renderMiningRunSplit(lines, pinned, viewport, bar, hits, nil)
 }
 
 func (g *Game) renderEscape(st *sim.State, run *sim.ActiveRun, name string, tier int) string {
@@ -567,14 +568,14 @@ func (g *Game) renderEscape(st *sim.State, run *sim.ActiveRun, name string, tier
 		"",
 		theme.DimStyle.Render("Ship is fleeing — no menu actions accepted."),
 	)
-	hint := "ESCAPING — NO INPUT ACCEPTED"
+	bar := keybar{status: theme.Cyan.Render("ESCAPING — NO INPUT ACCEPTED")}
 	if run.UnderAttack {
-		hint = theme.Red.Render("UNDER FIRE — HULL FALLING")
+		bar.status = theme.Red.Render("UNDER FIRE — HULL FALLING")
 	}
 	_, rightW := g.miningColumnWidths()
 	bodyH := g.bodyHeight()
 	viewport, _ := g.renderAsteroidViewport(st, run, rightW, bodyH)
-	return g.renderMiningRunSplit(lines, nil, viewport, hint, nil, nil)
+	return g.renderMiningRunSplit(lines, nil, viewport, bar, nil, nil)
 }
 
 func (g *Game) renderHullLine(st *sim.State, hullPct float64, width int) string {

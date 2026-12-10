@@ -18,16 +18,16 @@ const radarHeight = 6
 func (g *Game) keyBelt(k string) []tea.Cmd {
 	st := g.snap.State
 	n := len(st.Belt)
-	switch k {
-	case "up", "w", "left", "a":
+	switch {
+	case is(k, keys.BeltPrev):
 		if n > 0 {
 			g.rockSel = (g.rockSel - 1 + n) % n
 		}
-	case "down", "s", "right", "d":
+	case is(k, keys.BeltNext):
 		if n > 0 {
 			g.rockSel = (g.rockSel + 1) % n
 		}
-	case "enter", " ":
+	case is(k, keys.Lock):
 		if n == 0 {
 			return nil
 		}
@@ -37,20 +37,20 @@ func (g *Game) keyBelt(k string) []tea.Cmd {
 			g.scr = scrMining
 		}
 		return g.refreshSnap(snap, err)
-	case "e":
+	case is(k, keys.Scan):
 		if n == 0 {
 			return nil
 		}
 		rock := st.Belt[g.rockSel]
 		snap, err := g.sess.Scan(g.now, rock.ID)
 		return g.refreshSnap(snap, err)
-	case "v":
+	case is(k, keys.BeltView):
 		mode := int(st.Settings.BeltView)
 		mode = (mode + 1) % 3
 		st.Settings.BeltView = sim.BeltViewMode(mode)
 		snap, _ := g.sess.UpdateSettings(g.now, func(s *sim.Settings) { s.BeltView = sim.BeltViewMode(mode) })
 		return g.refreshSnap(snap, nil)
-	case "q":
+	case is(k, keys.Dock):
 		snap, _ := g.sess.Dock(g.now)
 		g.scr = scrChart
 		return g.refreshSnap(snap, nil)
@@ -304,8 +304,7 @@ func (g *Game) renderBelt() string {
 		}
 	}
 	body := strings.Join(lines, "\n")
-	hint := "WASD SELECT · E SCAN · ENTER LOCK · V VIEW · Q DOCK"
-	return g.renderBottomKeybar(body, hint)
+	return g.renderBottomKeybar(body, "", keys.BeltPrev, keys.Scan, keys.Lock, keys.BeltView, keys.Dock, keys.Help)
 }
 
 func (g *Game) beltRockScroll(total, visible int) int {

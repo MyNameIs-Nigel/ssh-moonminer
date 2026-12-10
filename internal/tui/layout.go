@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/bubbles/v2/key"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -267,7 +268,7 @@ func (g *Game) positionCockpit(body string) string {
 
 // renderBottomKeybar pads the body to the flexible frame body height and
 // attaches the shared two-row keybar at the frame bottom.
-func (g *Game) renderBottomKeybar(body, hint string) string {
+func (g *Game) renderBottomKeybar(body, status string, bindings ...key.Binding) string {
 	lines := strings.Split(body, "\n")
 	bodyH := g.bodyHeight()
 	for len(lines) < bodyH {
@@ -276,7 +277,7 @@ func (g *Game) renderBottomKeybar(body, hint string) string {
 	if len(lines) > bodyH {
 		lines = lines[:bodyH]
 	}
-	return strings.Join(lines, "\n") + "\n" + g.renderKeybar(hint)
+	return strings.Join(lines, "\n") + "\n" + g.renderKeybar(status, bindings...)
 }
 
 // panelBodyY returns the frame row for a line index inside a bordered panel body.

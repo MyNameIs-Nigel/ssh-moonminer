@@ -329,7 +329,7 @@ func responsiveRenderVariants() []responsiveRenderVariant {
 			g.scr = scrBelt
 			return g
 		}},
-		{name: "belt-depleted", anchors: []string{"ASTEROID BELT", "Belt depleted", "Q DOCK"}, build: func(t testing.TB, w, h int) *Game {
+		{name: "belt-depleted", anchors: []string{"ASTEROID BELT", "Belt depleted", "q dock"}, build: func(t testing.TB, w, h int) *Game {
 			g := base(t, w, h)
 			departResponsiveTestGame(t, g)
 			g.snap.State.Belt = nil

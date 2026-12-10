@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -646,19 +647,22 @@ func (g *Game) renderDockShieldService(st *sim.State) string {
 	return theme.Green.Render("SHIELD SERVICE — CHARGED")
 }
 
-func (g *Game) renderKeybar(hint string) string {
+// renderKeybar draws the shared two-row keybar: a rule, then an optional
+// styled status message followed by bubbles/help for the screen's bindings.
+// A flash message replaces both while it is live.
+func (g *Game) renderKeybar(status string, bindings ...key.Binding) string {
 	shipClass := "miner"
 	if model := g.content.ShipByID(g.snap.State.ActiveShipID); model != nil {
 		shipClass = model.Class
 	}
 	marker := theme.ShipMarker(shipClass)
-	bar := hint
+	avail := g.contentWidth() - lipgloss.Width(marker)
+	var bar string
 	if g.flash.text == "" {
-		bar = theme.KeybarHint(hint)
+		bar = keybarLine(status, avail, bindings...)
 	} else {
-		bar = theme.Red.Render(g.flash.text)
+		bar = ansi.Truncate(theme.Red.Render(g.flash.text), avail, "…")
 	}
-	bar = ansi.Truncate(bar, g.contentWidth()-lipgloss.Width(marker), "…")
 	pad := g.contentWidth() - lipgloss.Width(bar) - lipgloss.Width(marker)
 	if pad < 0 {
 		pad = 0

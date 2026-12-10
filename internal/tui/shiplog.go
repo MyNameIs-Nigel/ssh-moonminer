@@ -12,14 +12,14 @@ import (
 )
 
 func (g *Game) keyLog(k string) []tea.Cmd {
-	switch k {
-	case "esc", "q", "x":
+	switch {
+	case is(k, keys.LogBack):
 		g.scr = scrChart
-	case "up", "w":
+	case is(k, keys.Up):
 		if g.logScroll > 0 {
 			g.logScroll--
 		}
-	case "down", "s":
+	case is(k, keys.Down):
 		g.logScroll++
 	}
 	return nil
@@ -36,8 +36,7 @@ func (g *Game) renderLog() string {
 	clampScroll(&g.logScroll, len(lines), panelBodyH)
 	viewport := scrollWindowLines(lines, g.logScroll, panelBodyH)
 	body := strings.Join(viewport, "\n")
-	hint := "W/S SCROLL · ESC BACK TO CHART"
-	return theme.Panel("SHIP'S LOG", panelW, panelH, body, accent) + "\n" + g.renderKeybar(hint)
+	return theme.Panel("SHIP'S LOG", panelW, panelH, body, accent) + "\n" + g.renderKeybar("", scrollHelp, keys.LogBack)
 }
 
 func (g *Game) logLines(st *sim.State, innerW int) []string {
