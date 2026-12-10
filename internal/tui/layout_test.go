@@ -69,8 +69,8 @@ func TestChartHitboxAlignment(t *testing.T) {
 	}
 	out := g.View().Content
 	assertHitboxAtText(t, g, out, c.Worlds[0].Name, "world:0")
-	assertHitboxAtText(t, g, out, "REFUEL", "svc:refuel")
-	assertHitboxAtText(t, g, out, "[R] REPAIR", "svc:repair")
+	assertHitboxAtText(t, g, out, "buy nav permit", "btn:launch")
+	assertHitboxAtText(t, g, out, "2 PORT", "tab:1")
 }
 
 func TestMiningHitboxAlignment(t *testing.T) {

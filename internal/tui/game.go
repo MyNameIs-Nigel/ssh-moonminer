@@ -5,8 +5,10 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mynameis-nigel/ssh-moonminer/internal/content"
@@ -36,6 +38,7 @@ const (
 	scrShipyard
 	scrDeath
 	scrJump
+	scrPort
 )
 
 type overlay int
@@ -98,6 +101,9 @@ type Game struct {
 	worldSel       int
 	rockSel        int
 	logScroll      int
+	portSel        int
+	chartLevel     chartLevel
+	starSel        int
 
 	// Shipyard screen navigation state (internal/tui/shipyard.go).
 	shipyardPane      int
@@ -148,6 +154,11 @@ type Game struct {
 	// showing (any key, or a ~2s timer, dismisses it).
 	combatEntered     bool
 	combatIntroActive bool
+
+	// Cockpit animation (anim.go) and the run journal (cockpit_log.go).
+	anim         cockpitAnim
+	journal      runJournal
+	colorProfile colorprofile.Profile // from tea.ColorProfileMsg
 }
 
 // NewGame constructs the session UI.
@@ -293,13 +304,19 @@ func (g *Game) updateScreen(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, listenSnaps(g.sess))
 			break
 		}
+		prev := g.snap.State
 		g.snap = sim.Snapshot(m)
+		g.observeSnap(&prev, &g.snap.State)
 		if g.snap.State.Run != nil && g.scr != scrMining {
 			g.scr = scrMining
 		}
 		cmds = append(cmds, g.syncCombatEntry()...)
 		cmds = append(cmds, g.consumeRunOutcome()...)
 		cmds = append(cmds, listenSnaps(g.sess))
+	case animMsg:
+		cmds = append(cmds, g.stepAnim(m))
+	case tea.ColorProfileMsg:
+		g.colorProfile = m.Profile
 	case combatIntroDoneMsg:
 		g.combatIntroActive = false
 	case kickedMsg:
@@ -345,6 +362,7 @@ func (g *Game) updateScreen(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		cmds = append(cmds, g.updateWheel(m)...)
 	}
+	cmds = append(cmds, g.ensureAnim())
 
 	return g, tea.Batch(cmds...)
 }
@@ -423,9 +441,14 @@ func (g *Game) updateKey(m tea.KeyPressMsg) []tea.Cmd {
 		}
 		return nil
 	}
+	if isMenuScreen(g.scr) && g.switchTab(k) {
+		return nil
+	}
 	switch g.scr {
 	case scrChart:
 		return g.keyChart(k)
+	case scrPort:
+		return g.keyPort(k)
 	case scrShipyard:
 		return g.keyShipyard(k)
 	case scrBelt:
@@ -501,7 +524,9 @@ func (g *Game) refreshSnap(snap sim.Snapshot, err error) []tea.Cmd {
 	if snap.Revision < g.snap.Revision {
 		return nil
 	}
+	prev := g.snap.State
 	g.snap = snap
+	g.observeSnap(&prev, &g.snap.State)
 	if g.snap.State.Run != nil {
 		g.scr = scrMining
 	}
@@ -527,6 +552,9 @@ func (g *Game) View() tea.View {
 		default:
 			frame = g.compositeView(g.renderChrome() + "\n" + g.renderScreen())
 		}
+		if g.scr != scrDeath {
+			frame = g.renderToast(frame)
+		}
 		if g.overlay == ovGuestQuit || g.overlay == ovKicked {
 			if g.scr == scrJump || g.scr == scrDeath || g.combatIntroActive {
 				frame = g.compositeView(frame)
@@ -539,6 +567,8 @@ func (g *Game) View() tea.View {
 	}
 	v := tea.NewView(body)
 	v.AltScreen = true
+	v.BackgroundColor = theme.Background
+	v.ForegroundColor = theme.Foreground
 	v.WindowTitle = fmt.Sprintf("MOON MINER — %s", strings.ToUpper(g.id.Label()))
 	return v
 }
@@ -566,6 +596,12 @@ func (g *Game) screenAccent() string {
 }
 
 func (g *Game) renderChrome() string {
+	if isMenuScreen(g.scr) {
+		return g.renderTabs()
+	}
+	if g.scr == scrMining && g.snap.State.Run != nil {
+		return g.renderRunChrome()
+	}
 	st := g.snap.State
 	fuelAmount := sim.FuelAmount(&st, g.content)
 	fuelPct := fuelAmount / sim.TankSize(&st, g.content) * 100
@@ -646,24 +682,25 @@ func (g *Game) renderDockShieldService(st *sim.State) string {
 	return theme.Green.Render("SHIELD SERVICE — CHARGED")
 }
 
-func (g *Game) renderKeybar(hint string) string {
+// renderKeybar draws the shared two-row keybar: a rule, then an optional
+// styled status message followed by bubbles/help for the screen's bindings.
+// A flash message replaces both while it is live.
+func (g *Game) renderKeybar(status string, bindings ...key.Binding) string {
 	shipClass := "miner"
 	if model := g.content.ShipByID(g.snap.State.ActiveShipID); model != nil {
 		shipClass = model.Class
 	}
 	marker := theme.ShipMarker(shipClass)
-	bar := hint
-	if g.flash.text == "" {
-		bar = theme.KeybarHint(hint)
-	} else {
-		bar = theme.Red.Render(g.flash.text)
-	}
-	bar = ansi.Truncate(bar, g.contentWidth()-lipgloss.Width(marker), "…")
+	avail := g.contentWidth() - lipgloss.Width(marker)
+	bar := keybarLine(status, avail, bindings...)
 	pad := g.contentWidth() - lipgloss.Width(bar) - lipgloss.Width(marker)
 	if pad < 0 {
 		pad = 0
 	}
 	bar = bar + strings.Repeat(" ", pad) + marker
+	if isMenuScreen(g.scr) {
+		return g.renderStatusBar(g.contentWidth()) + "\n" + bar
+	}
 	accent := g.screenAccent()
 	ruleStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(accent)).Faint(true)
 	return ruleStyle.Render(strings.Repeat("─", g.contentWidth())) + "\n" + bar

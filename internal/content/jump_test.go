@@ -13,6 +13,8 @@ func TestJumpValidation(t *testing.T) {
 		{"unreachable qualification", func(c *Content) { c.Ratings[1].ReqRunsDestination = "vesta_local" }},
 		{"invalid drift", func(c *Content) { c.Gates[0].DriftChance = 1.1 }},
 		{"unavailable hull", func(c *Content) { c.Ships[0].SoldIn = []string{"missing"} }},
+		{"map position off chart", func(c *Content) { c.Systems[0].MapX = 1.5 }},
+		{"negative map position", func(c *Content) { c.Systems[1].MapY = -0.1 }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, err := Load("")

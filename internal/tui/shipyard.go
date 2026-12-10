@@ -87,11 +87,11 @@ func (g *Game) keyShipyard(k string) []tea.Cmd {
 	if n == 0 {
 		return nil
 	}
-	switch k {
-	case "esc", "q":
+	switch {
+	case is(k, keys.YardBack):
 		g.scr = scrChart
 		return nil
-	case "tab":
+	case is(k, keys.YardTab):
 		model := g.shipyardSelectedModel()
 		if g.shipyardPane == shipyardPaneHangar && sim.OwnsShip(&st, model.ID) {
 			g.shipyardPane = shipyardPaneLoadout
@@ -100,19 +100,19 @@ func (g *Game) keyShipyard(k string) []tea.Cmd {
 			g.shipyardPane = shipyardPaneHangar
 		}
 		return nil
-	case "shift+tab":
+	case is(k, keys.YardBackTab):
 		g.shipyardPane = shipyardPaneHangar
 		return nil
-	case "left", "a":
+	case is(k, keys.YardLeft):
 		g.shipyardPane = shipyardPaneHangar
 		return nil
-	case "right", "d":
+	case is(k, keys.YardRight):
 		if sim.OwnsShip(&st, g.shipyardSelectedModel().ID) {
 			g.shipyardPane = shipyardPaneLoadout
 			g.shipyardRowSel = 0
 		}
 		return nil
-	case "up", "w":
+	case is(k, keys.Up):
 		if g.shipyardPane == shipyardPaneHangar {
 			g.shipyardHangarSel = (g.shipyardHangarSel - 1 + n) % n
 			g.shipyardRowSel = 0
@@ -120,7 +120,7 @@ func (g *Game) keyShipyard(k string) []tea.Cmd {
 			rows := shipyardRows(g.shipyardSelectedModel())
 			g.shipyardRowSel = (g.shipyardRowSel - 1 + len(rows)) % len(rows)
 		}
-	case "down", "s":
+	case is(k, keys.Down):
 		if g.shipyardPane == shipyardPaneHangar {
 			g.shipyardHangarSel = (g.shipyardHangarSel + 1) % n
 			g.shipyardRowSel = 0
@@ -128,9 +128,9 @@ func (g *Game) keyShipyard(k string) []tea.Cmd {
 			rows := shipyardRows(g.shipyardSelectedModel())
 			g.shipyardRowSel = (g.shipyardRowSel + 1) % len(rows)
 		}
-	case "enter", " ":
+	case is(k, keys.YardActivate):
 		return g.shipyardActivate()
-	case "x", "backspace", "delete":
+	case is(k, keys.YardRemove):
 		return g.shipyardRemove()
 	}
 	return nil
@@ -322,8 +322,7 @@ func (g *Game) renderShipyard() string {
 	if acquireFootnote != "" {
 		body = lipgloss.JoinVertical(lipgloss.Left, body, acquireFootnote)
 	}
-	hint := "WASD SELECT/PANE · ENTER BUY/PICK · X REMOVE · ESC/Q CHART"
-	return body + "\n" + g.renderKeybar(hint)
+	return body + "\n" + g.renderKeybar("", keys.YardLeft, keys.YardActivate, keys.YardRemove, keys.YardBack)
 }
 
 func shipyardViewportLines(lines []string, sel, bodyH int) []string {

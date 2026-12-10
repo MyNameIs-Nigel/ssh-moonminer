@@ -130,6 +130,9 @@ The route list/details region and port-services region have equal priority:
 | CHART | 40 | 1 |
 | PORT / STATUS | 40 | 1 |
 
+> Superseded for the chart by [07](07-ops-console-deep-field-cockpit.md): the
+> star map and briefing card are 44/36 minimum with 3:1 flex.
+
 At 80 columns the result is 40/40; at 81 it is 41/40 because declaration
 order breaks the equal remainder; at 144 it is 72/72. Existing route and
 service actions remain unchanged. Additional height expands descriptions and
@@ -171,6 +174,9 @@ never steals body rows from the other regions.
 | --- | ---: | ---: |
 | STATUS / ACTIONS | 46 | 3 |
 | TACTICAL VIEWPORT | 34 | 2 |
+
+> Superseded for run screens by [07](07-ops-console-deep-field-cockpit.md):
+> the Cockpit is 34/46 (2:3) below 110 columns and 32/46/32 (2:5:2) from 110.
 
 The minimum is 46/34. Extra width follows 3/2; at 144 columns the result is
 84/60. Drilling, tribute, escape, combat, and event treatments use this same

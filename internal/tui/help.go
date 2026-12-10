@@ -38,6 +38,8 @@ func (g *Game) helpScreenName() string {
 		return "RUN SUMMARY"
 	case scrLog:
 		return "SHIP'S LOG"
+	case scrPort:
+		return "PORT"
 	default:
 		return "STAR CHART"
 	}
@@ -117,8 +119,16 @@ func (g *Game) helpEntries() []helpTextLine {
 	case scrLog:
 		screen = []helpTextLine{
 			{"SHIP'S LOG", theme.Bright},
-			{"W/S or ↑/↓ scroll run history", plain},
-			{"Esc, Q, or L back to chart", plain},
+			{"W/S or ↑/↓ scroll run history · PgUp/PgDn page · Home/End jump", plain},
+			{"Esc, Q, or X back to chart", plain},
+		}
+	case scrPort:
+		screen = []helpTextLine{
+			{"PORT", theme.Bright},
+			{"W/S or ↑/↓ select a service · Enter or click to use it", plain},
+			{"C sell cargo + bounty vouchers · F refuel · R repair hull", plain},
+			{"J certify jump rating · H hauler ferry · I insurance (when eligible)", plain},
+			{"Esc or Q back to the star chart", plain},
 		}
 	default:
 		screen = []helpTextLine{
@@ -127,13 +137,18 @@ func (g *Game) helpEntries() []helpTextLine {
 			{"Enter on a remote destination opens a separate dock-to-dock jump", plain},
 			{"H hauler ferry: bring a parked hull to your current system", plain},
 			{"Jump countdown: any key skips; reduced motion shows arrival immediately", plain},
-			{"W/S or ↑/↓ select destination", plain},
-			{"Enter depart to asteroid belt", plain},
+			{"Rings: ↑/↓ pick a ring · ←/→ next system · Enter launch · Esc stars", plain},
+			{"Stars: ←/→ pick a star · Enter open its rings", plain},
+			{"Ring size follows travel fuel; dashed orbits and lanes are locked", plain},
 			{"C sell cargo + bounty vouchers · F refuel · R repair hull", plain},
 			{"I insurance (when eligible)", plain},
-			{"E shipyard · X ship's log", plain},
+			{"E shipyard · X ship's log (or tabs 3 and 4)", plain},
 			{"Z tweaks · Q quit", plain},
 		}
+	}
+	if isMenuScreen(g.scr) && len(screen) > 0 {
+		tabs := helpTextLine{"1 chart · 2 port · 3 shipyard · 4 log", plain}
+		screen = append(screen[:1], append([]helpTextLine{tabs}, screen[1:]...)...)
 	}
 	return append(global, screen...)
 }

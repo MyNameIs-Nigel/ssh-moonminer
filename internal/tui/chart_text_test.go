@@ -30,15 +30,6 @@ func newChartGame(t *testing.T, width, height int) *Game {
 	}
 }
 
-func TestMarqueeChartTextRollsLongText(t *testing.T) {
-	const text = "Slow-cut black ice among razor debris. Every contact attacks."
-	first := marqueeChartText(text, 20, 0)
-	next := marqueeChartText(text, 20, 1)
-	if first == next || len([]rune(first)) != 20 || len([]rune(next)) != 20 {
-		t.Fatalf("marquee did not advance in a fixed viewport: %q -> %q", first, next)
-	}
-}
-
 func TestWrapChartTextPreservesWords(t *testing.T) {
 	lines := wrapChartText("Bigger rocks pay more but attract pirates.", 14)
 	want := []string{"Bigger rocks", "pay more but", "attract", "pirates."}
@@ -47,56 +38,35 @@ func TestWrapChartTextPreservesWords(t *testing.T) {
 	}
 }
 
-func TestChartProgressionFooterSharesDescriptionBottomRow(t *testing.T) {
+func TestStarMapMarksOnlyTheCurrentSystem(t *testing.T) {
 	g := newChartGame(t, 80, 24)
-	g.worldSel = 1 // Vesta's description fits, making the footer easy to read.
-	lines := strings.Split(ansi.Strip(g.renderChart()), "\n")
-	footerRow := -1
-	for i, row := range lines {
-		if strings.Contains(row, "Close to port.") && strings.Contains(row, "[H] HAULER FERRY") {
-			footerRow = i
-			break
-		}
+	g.chartLevel = chartStars
+	out := ansi.Strip(g.View().Content)
+	if strings.Count(out, "▲ YOU") != 1 {
+		t.Fatalf("star map should mark exactly one current system:\n%s", out)
 	}
-	if footerRow < 0 {
-		t.Fatalf("chart footers were not aligned on the same rendered row:\n%s", strings.Join(lines, "\n"))
+	if label, _ := g.systemStatus(*g.content.SystemByID("sol")); label != "▲ YOU" {
+		t.Fatalf("SOL status = %q", label)
 	}
-	for i := footerRow + 1; i < len(lines); i++ {
-		row := lines[i]
-		if strings.Contains(row, "│") && strings.Trim(row, " │") != "" {
-			t.Fatalf("chart footer row %d was not bottom-aligned inside its panes; later body row %d contains %q", footerRow, i, row)
-		}
-	}
-}
-
-func TestChartMarksOnlyCurrentSystemWithSolidDiamond(t *testing.T) {
-	g := newChartGame(t, 80, 24)
-	out := ansi.Strip(g.renderChart())
-	if !strings.Contains(out, "◆ SOL") || !strings.Contains(out, "◇ ERIDANI DRIFT") {
-		t.Fatalf("chart did not distinguish the current system:\n%s", out)
-	}
-
 	g.snap.State.SystemID = "eridani"
-	out = ansi.Strip(g.renderChart())
-	if !strings.Contains(out, "◇ SOL") || !strings.Contains(out, "◆ ERIDANI DRIFT") {
-		t.Fatalf("chart did not move the current-system marker:\n%s", out)
+	if label, _ := g.systemStatus(*g.content.SystemByID("eridani")); label != "▲ YOU" {
+		t.Fatalf("current-system marker did not move: %q", label)
+	}
+	if label, _ := g.systemStatus(*g.content.SystemByID("sol")); label == "▲ YOU" {
+		t.Fatal("SOL still marked current after moving")
 	}
 }
 
-func TestChartShowsRemoteStatusOnSystemsInsteadOfWorlds(t *testing.T) {
-	g := newChartGame(t, 80, 24)
+func TestStarMapShowsWhyRemoteSystemsAreLocked(t *testing.T) {
+	g := newChartGame(t, 108, 32)
+	g.chartLevel = chartStars
 	g.snap.State.JumpClass = 0
 	g.snap.State.SystemID = "eridani"
 	g.snap.State.Ships[g.snap.State.ActiveShipID].SystemID = "eridani"
-	out := ansi.Strip(g.renderChart())
-	for _, want := range []string{"SOL — NOT IN SYSTEM", "KEPLER REACH — LOCKED", "REDLINE EXPANSE — LOCKED"} {
+	out := ansi.Strip(g.View().Content)
+	for _, want := range []string{"JUMP READY", "NEEDS CLASS D", "NO ROUTE"} {
 		if !strings.Contains(out, want) {
-			t.Fatalf("chart missing system status %q:\n%s", want, out)
-		}
-	}
-	for _, unwanted := range []string{"LOCK NOT IN SYSTEM", "CERES  INNER BELT  NOT IN SYSTEM", "VESTA  MID BELT  NOT IN SYSTEM"} {
-		if strings.Contains(out, unwanted) {
-			t.Fatalf("chart should not show per-world remote status %q:\n%s", unwanted, out)
+			t.Fatalf("star map missing system status %q:\n%s", want, out)
 		}
 	}
 }
@@ -104,13 +74,13 @@ func TestChartShowsRemoteStatusOnSystemsInsteadOfWorlds(t *testing.T) {
 func TestPirateRadarShowsJammerCountdownBeforeETA(t *testing.T) {
 	g := newChartGame(t, 80, 24)
 	run := &sim.ActiveRun{JammerRemaining: 7.6, PirateETAMin: 4, PirateETAMax: 8}
-	out := ansi.Strip(g.renderPirateRadar(run))
-	if !strings.Contains(out, "JAMMED 8s") || strings.Contains(out, "PIRATE ETA") {
+	out := ansi.Strip(strings.Join(g.threatLines(run, 30), "\n"))
+	if !strings.Contains(out, "8s left") || strings.Contains(out, "PIRATE ETA") {
 		t.Fatalf("jammed radar should hide ETA behind its countdown:\n%s", out)
 	}
 	run.JammerRemaining = 0
-	out = ansi.Strip(g.renderPirateRadar(run))
-	if !strings.Contains(out, "PIRATE ETA ~4-8s") {
+	out = ansi.Strip(strings.Join(g.threatLines(run, 30), "\n"))
+	if !strings.Contains(out, "PIRATE ETA") || !strings.Contains(out, "~4–8 s") {
 		t.Fatalf("radar should reveal ETA after jammer expiry:\n%s", out)
 	}
 }
@@ -124,21 +94,14 @@ func TestWideCockpitCentersAndOffsetsHitboxes(t *testing.T) {
 	if _, ok := g.hitAt(1, panelBodyY(1)); ok {
 		t.Fatal("gutter click should not resolve to a frame hitbox")
 	}
-	termX := g.contentX() + 1
-	termY := -1
-	for y, line := range strings.Split(ansi.Strip(rendered), "\n") {
-		if strings.Contains(line, "CERES") {
-			termY = y
-			break
-		}
-	}
-	if termY < 0 {
+	termX, termY, ok := textPosition(rendered, "CERES")
+	if !ok {
 		t.Fatal("Ceres not visible")
 	}
 	if b, ok := g.hitAt(termX, termY); !ok || b.ID != "world:0" {
 		t.Fatalf("offset world hitbox missing at terminal (%d,%d): %#v", termX, termY, b)
 	}
-	if b, ok := g.hits.At(1, termY-g.contentY()); !ok || b.ID != "world:0" {
+	if b, ok := g.hits.At(termX-g.contentX(), termY-g.contentY()); !ok || b.ID != "world:0" {
 		t.Fatalf("frame-local world hitbox missing: %#v", b)
 	}
 }
@@ -178,19 +141,20 @@ func TestPermitPromptOpensWhenTryingLockedDestination(t *testing.T) {
 
 func TestWheelUpMovesSelectionUp(t *testing.T) {
 	g := newChartGame(t, 80, 24)
-	g.worldSel = 1
+	g.worldSel = 0
 	// Y is the pointer row, deliberately set low/high to prove it has no
 	// bearing on direction. The wheel button is the source of truth.
+	// Rings read top to bottom IO, VESTA, CERES, TITAN on the map.
 	g.updateWheel(tea.MouseWheelMsg{Button: tea.MouseWheelUp, Y: 23})
-	if g.worldSel != 0 {
-		t.Fatalf("wheel up selected %d, want 0", g.worldSel)
+	if g.worldSel != 1 {
+		t.Fatalf("wheel up selected %d, want 1 (VESTA)", g.worldSel)
 	}
 	g.updateWheel(tea.MouseWheelMsg{Button: tea.MouseWheelDown, Y: 1})
-	if g.worldSel != 1 {
-		t.Fatalf("wheel down selected %d, want 1", g.worldSel)
+	if g.worldSel != 0 {
+		t.Fatalf("wheel down selected %d, want 0 (CERES)", g.worldSel)
 	}
 	g.updateWheel(tea.MouseWheelMsg{})
-	if g.worldSel != 1 {
-		t.Fatalf("zero wheel delta selected %d, want 1", g.worldSel)
+	if g.worldSel != 0 {
+		t.Fatalf("zero wheel delta selected %d, want 0", g.worldSel)
 	}
 }

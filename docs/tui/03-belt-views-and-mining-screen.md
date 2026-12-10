@@ -7,6 +7,10 @@ gameplay/02 · **Parallel-safe with:** tui/02, framework/03
 > owns frame sizing and responsive allocation. Belt is a full-body
 > single-region screen. Every drilling, tribute, escape, and combat state uses
 > the same 46/34 minimum STATUS/TACTICAL split with 3/2 flex.
+>
+> **Cockpit supersession:** [07-ops-console-deep-field-cockpit.md](07-ops-console-deep-field-cockpit.md)
+> replaces the run screens' layout: SYSTEMS, the optical viewport or tactical
+> scope, and THREAT columns over one action banner. Run mechanics here stand.
 
 ## Goal
 

@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mynameis-nigel/ssh-moonminer/internal/sim"
 	"github.com/mynameis-nigel/ssh-moonminer/internal/tui/theme"
@@ -116,33 +115,10 @@ func (g *Game) compositeView(base string) string {
 		return base
 	}
 	layout := g.frameLayout()
-	faint := lipgloss.NewStyle().Faint(true)
-	baseLines := normalizeFrameLines(strings.Split(base, "\n"), layout.Width, layout.Height)
-	for i := range baseLines {
-		line := baseLines[i]
-		if lipgloss.Width(line) < layout.Width {
-			line += strings.Repeat(" ", layout.Width-lipgloss.Width(line))
-		}
-		baseLines[i] = faint.Render(line)
-	}
-	ovLines := strings.Split(ov, "\n")
-	ovW, ovH := overlayBounds(ovLines)
-	y0 := chromeH + (layout.BodyH-ovH)/2
-	x0 := (layout.Width - ovW) / 2
-	if y0 < 0 {
-		y0 = 0
-	}
-	if x0 < 0 {
-		x0 = 0
-	}
-	for i, ovLine := range ovLines {
-		row := y0 + i
-		if row < 0 || row >= len(baseLines) {
-			continue
-		}
-		baseLines[row] = overlayLine(baseLines[row], x0, ovLine, layout.Width)
-	}
-	return strings.Join(baseLines, "\n")
+	ovW, ovH := overlayBounds(strings.Split(ov, "\n"))
+	x0 := max(0, (layout.Width-ovW)/2)
+	y0 := max(0, chromeH+(layout.BodyH-ovH)/2)
+	return g.composeFrame(base, true, floatLayer{id: "overlay", content: ov, x: x0, y: y0})
 }
 
 func overlayBounds(lines []string) (w, h int) {
@@ -153,27 +129,4 @@ func overlayBounds(lines []string) (w, h int) {
 		}
 	}
 	return w, h
-}
-
-func overlayLine(base string, x int, insert string, frameW int) string {
-	if x < 0 {
-		x = 0
-	}
-	insertW := lipgloss.Width(insert)
-	right := x + insertW
-	if right > frameW {
-		right = frameW
-	}
-	// Keep the faint-rendered base content on either side of the overlay
-	// instead of blanking it out.
-	left := ansi.Cut(base, 0, x)
-	if lipgloss.Width(left) < x {
-		left += strings.Repeat(" ", x-lipgloss.Width(left))
-	}
-	trailStr := ansi.Cut(base, right, frameW)
-	trailW := lipgloss.Width(trailStr)
-	if want := frameW - right; trailW < want {
-		trailStr += strings.Repeat(" ", want-trailW)
-	}
-	return left + insert + trailStr
 }

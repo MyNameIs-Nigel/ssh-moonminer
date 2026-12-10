@@ -27,6 +27,18 @@ var (
 	amberC     = "#ffae3f"
 	amberDimC  = "#a66a1a"
 	emptyC     = "#0d3252"
+	surfaceC   = "#071a2e"
+	chipC      = "#12304f"
+	inkC       = "#04101f"
+)
+
+// Background and Foreground are the terminal default colours the game paints
+// through tea.View, so the phosphor theme no longer sits on whatever
+// background the player's terminal happens to use. Setting the foreground
+// too keeps unstyled text readable on light-themed terminals.
+var (
+	Background = lipgloss.Color(bgC)
+	Foreground = lipgloss.Color(txtC)
 )
 
 // Hue identifies a semantic color family for Option() styling.
@@ -54,13 +66,13 @@ func Glyph(name string, asciiSafe bool) string {
 		case "credit":
 			return "◈"
 		case "fuel":
-			return "⛽"
+			return "▮"
 		case "skull":
-			return "☠"
+			return "✕"
 		case "drill":
-			return "⛏"
+			return "▾"
 		case "gear":
-			return "⚙"
+			return "✱"
 		case "common":
 			return "◇"
 		case "uncommon":
@@ -70,13 +82,15 @@ func Glyph(name string, asciiSafe bool) string {
 		case "legendary":
 			return "★"
 		case "slot_utility":
-			return "⚙"
+			return "✱"
 		case "slot_weapon":
-			return "⚔"
+			return "✕"
 		case "slot_internal":
 			return "▣"
 		case "slot_jumpdrive":
 			return "◎"
+		case "target":
+			return "◉"
 		}
 		return "*"
 	}
@@ -322,3 +336,61 @@ func max(a, b int) int {
 	}
 	return b
 }
+
+// Ops Console chrome: tab borders, status chips and surfaces shared by the
+// menu screens (star chart, port, shipyard, log).
+var (
+	LineStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color(lineC))
+	AccentStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color(brightC))
+	SurfaceColor = lipgloss.Color(surfaceC)
+)
+
+// Chip renders a status-bar value chip: bold text in fg on the chip surface.
+func Chip(text string, fg lipgloss.Style) string {
+	return fg.Background(lipgloss.Color(chipC)).Bold(true).Render(" " + text + " ")
+}
+
+// ModeChip renders the status bar's leading mode badge (DOCKED, IN BELT):
+// dark ink on a solid background in the given hue.
+func ModeChip(text string, h Hue) string {
+	_, bright, _ := hueColors(h)
+	return lipgloss.NewStyle().Foreground(lipgloss.Color(inkC)).
+		Background(lipgloss.Color(bright)).Bold(true).Render(" " + text + " ")
+}
+
+// Toast renders a bordered one-line notification no wider than maxW.
+func Toast(text string, h Hue, maxW int, ascii bool) string {
+	_, bright, _ := hueColors(h)
+	border := lipgloss.RoundedBorder()
+	if ascii {
+		border = lipgloss.ASCIIBorder()
+	}
+	inner := max(1, maxW-4)
+	if lipgloss.Width(text) > inner {
+		text = ansi.Truncate(text, inner, "…")
+	}
+	return lipgloss.NewStyle().Border(border).BorderForeground(lipgloss.Color(bright)).
+		Foreground(lipgloss.Color(whiteC)).Background(lipgloss.Color(surfaceC)).
+		Padding(0, 1).Render(text)
+}
+
+// Hex colours for cell-level drawing such as the star chart canvas.
+var (
+	HexBG        = bgC
+	HexLine      = lineC
+	HexText      = txtC
+	HexDim       = dimC
+	HexBright    = brightC
+	HexWhite     = whiteC
+	HexCyan      = cyanC
+	HexCyanDim   = cyanDimC
+	HexViolet    = violetC
+	HexVioletDim = violetDimC
+	HexGold      = goldC
+	HexGoldDim   = goldDimC
+	HexGreen     = greenC
+	HexRed       = redC
+	HexRedDim    = "#992a3a"
+	HexAmber     = amberC
+	HexSurface   = surfaceC
+)

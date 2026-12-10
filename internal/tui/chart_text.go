@@ -5,33 +5,7 @@ import (
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
-
-	"github.com/mynameis-nigel/ssh-moonminer/internal/tui/theme"
 )
-
-// chartFooterLines renders the explanatory text at the bottom of a chart
-// panel. The default is a ticker-style marquee so no part of a long sentence
-// silently disappears; the TWEAKS setting exchanges that motion for a normal
-// word-wrapped paragraph.
-func (g *Game) chartFooterLines(text string, width, maxRows int) []string {
-	if width < 1 || maxRows < 1 || text == "" {
-		return nil
-	}
-	if g.snap.State.Settings.WrapLongText {
-		lines := wrapChartText(text, width)
-		if len(lines) > maxRows {
-			lines = lines[:maxRows]
-		}
-		for i := range lines {
-			lines[i] = theme.DimStyle.Render(lines[i])
-		}
-		return lines
-	}
-	if g.snap.State.Settings.ReducedMotion {
-		return []string{theme.DimStyle.Render(truncateChartText(text, width))}
-	}
-	return []string{theme.DimStyle.Render(marqueeChartText(text, width, g.tickCount))}
-}
 
 // bottomAlignPanelLines reserves the final physical rows of a panel for its
 // description or guidance. Keeping those lines at the same baseline lets the
@@ -52,44 +26,6 @@ func bottomAlignPanelLines(top, bottom []string, rows int) []string {
 	out = append(out, make([]string, max(0, rows-len(top)-len(bottom)))...)
 	out = append(out, bottom...)
 	return out
-}
-
-func marqueeChartText(text string, width, tick int) string {
-	if width < 1 || text == "" {
-		return ""
-	}
-	if lipgloss.Width(text) <= width {
-		return text
-	}
-	// Chart descriptions are authored as terminal-width ASCII prose today;
-	// rune indexing still keeps the component safe if content gains Unicode.
-	loop := []rune(text + "   ·   ")
-	if len(loop) == 0 {
-		return ""
-	}
-	start := tick % len(loop)
-	out := make([]rune, 0, width)
-	for i := 0; len(out) < width; i++ {
-		out = append(out, loop[(start+i)%len(loop)])
-	}
-	return string(out)
-}
-
-func truncateChartText(text string, width int) string {
-	if width < 1 || text == "" {
-		return ""
-	}
-	if lipgloss.Width(text) <= width {
-		return text
-	}
-	if width == 1 {
-		return "…"
-	}
-	runes := []rune(text)
-	if len(runes) >= width {
-		return string(runes[:width-1]) + "…"
-	}
-	return text
 }
 
 func wrapChartText(text string, width int) []string {

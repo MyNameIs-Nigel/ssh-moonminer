@@ -168,12 +168,16 @@ func TestTweaksOverlayKeepsSelectionWhenClamped(t *testing.T) {
 	assertHitboxAtText(t, g, out, "LONG TEXT", "tweak:"+itoa(tweakCount-1))
 }
 
-func TestChartServiceHitboxesAlignWithFinalViewport(t *testing.T) {
+func TestChartControlHitboxesAlignWithFinalViewport(t *testing.T) {
 	for _, h := range []int{24, 30, 48} {
 		g := newResponsiveTestGame(t, 80, h)
 		out := g.View().Content
-		assertHitboxAtText(t, g, out, "REFUEL", "svc:refuel")
-		assertHitboxAtText(t, g, out, "SHIPYARD", "btn:shipyard")
+		assertHitboxAtText(t, g, out, "buy nav permit", "btn:launch")
+		assertHitboxAtText(t, g, out, "3 SHIPYARD", "tab:2")
+		g.chartLevel = chartStars
+		g.starSel = 1
+		out = g.View().Content
+		assertHitboxAtText(t, g, out, "ERIDANI DRIFT", "system:1")
 	}
 }
 

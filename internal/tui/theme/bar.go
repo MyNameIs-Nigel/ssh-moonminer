@@ -2,7 +2,6 @@ package theme
 
 import (
 	"strings"
-	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
 )
@@ -130,64 +129,4 @@ func ShipMarker(class string) string {
 	default: // miner and unknown starter hulls
 		return Bright.Render("■")
 	}
-}
-
-// KeybarHint renders a keybar hint with bright control keys and lighter labels.
-func KeybarHint(hint string) string {
-	segments := strings.Split(hint, "·")
-	var out strings.Builder
-	for i, seg := range segments {
-		if i > 0 {
-			out.WriteString(DimStyle.Render(" ·"))
-		}
-		seg = strings.TrimLeft(seg, " ")
-		key, label := splitHintSegment(seg)
-		if key != "" {
-			out.WriteString(Bright.Render(key))
-		}
-		if label != "" {
-			out.WriteString(TxtStyle.Render(label))
-		}
-	}
-	return out.String()
-}
-
-func splitHintSegment(seg string) (key, label string) {
-	if seg == "" {
-		return "", ""
-	}
-	if seg[0] == '[' {
-		if idx := strings.Index(seg, "]"); idx >= 0 {
-			return seg[:idx+1], seg[idx+1:]
-		}
-	}
-	if r, _ := utf8.DecodeRuneInString(seg); r == '↑' || r == '↓' || r == '←' || r == '→' {
-		i := 0
-		for i < len(seg) {
-			r, size := utf8.DecodeRuneInString(seg[i:])
-			if r == '↑' || r == '↓' || r == '←' || r == '→' || r == '/' {
-				i += size
-				continue
-			}
-			break
-		}
-		return seg[:i], seg[i:]
-	}
-	// Keep an entire control token bright. In particular, treating ESC/Q as
-	// "ESC" plus a light "/Q" made the latter look like ordinary prose, and
-	// falling through to the first rune of TAB made it look like "T" was the
-	// shortcut.
-	for _, mk := range []string{"SHIFT+TAB", "ESC/Q", "ENTER", "SPACE", "TAB", "ESC"} {
-		if strings.HasPrefix(seg, mk) {
-			rest := seg[len(mk):]
-			if rest == "" || rest[0] == ' ' {
-				return mk, rest
-			}
-		}
-	}
-	r, size := utf8.DecodeRuneInString(seg)
-	if r == '?' || (r >= 'A' && r <= 'Z') {
-		return seg[:size], seg[size:]
-	}
-	return "", seg
 }

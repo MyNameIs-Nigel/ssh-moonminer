@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mynameis-nigel/ssh-moonminer/internal/sim"
@@ -12,15 +14,22 @@ import (
 )
 
 func (g *Game) keyLog(k string) []tea.Cmd {
-	switch k {
-	case "esc", "q", "x":
+	page := max(1, g.bodyHeight()-3)
+	switch {
+	case is(k, keys.LogBack):
 		g.scr = scrChart
-	case "up", "w":
-		if g.logScroll > 0 {
-			g.logScroll--
-		}
-	case "down", "s":
+	case is(k, keys.Up):
+		g.logScroll = max(0, g.logScroll-1)
+	case is(k, keys.Down):
 		g.logScroll++
+	case is(k, keys.PageUp):
+		g.logScroll = max(0, g.logScroll-page)
+	case is(k, keys.PageDown):
+		g.logScroll += page
+	case is(k, keys.Top):
+		g.logScroll = 0
+	case is(k, keys.Bottom):
+		g.logScroll = 1 << 30
 	}
 	return nil
 }
@@ -31,13 +40,20 @@ func (g *Game) renderLog() string {
 	panelH := g.bodyHeight()
 	panelW := g.contentWidth()
 	panelBodyH := panelH - 2
-	innerW := panelW - 4
+	innerW := panelW - 5
 	lines := g.logLines(&st, innerW)
-	clampScroll(&g.logScroll, len(lines), panelBodyH)
-	viewport := scrollWindowLines(lines, g.logScroll, panelBodyH)
-	body := strings.Join(viewport, "\n")
-	hint := "W/S SCROLL · ESC BACK TO CHART"
-	return theme.Panel("SHIP'S LOG", panelW, panelH, body, accent) + "\n" + g.renderKeybar(hint)
+	// bubbles/viewport windows and clamps the log; the offset lives on the
+	// Game so the log keeps its place across renders.
+	vp := viewport.New(viewport.WithWidth(innerW), viewport.WithHeight(panelBodyH))
+	vp.SetContentLines(lines)
+	vp.SetYOffset(g.logScroll)
+	g.logScroll = vp.YOffset()
+	body := lipgloss.JoinHorizontal(lipgloss.Top, padLines(vp.View(), 1), " ", scrollbar(vp.TotalLineCount(), panelBodyH, vp.YOffset(), st.Settings.ASCIISafe))
+	title := "SHIP'S LOG"
+	if vp.TotalLineCount() > panelBodyH {
+		title += fmt.Sprintf(" — %.0f%%", vp.ScrollPercent()*100)
+	}
+	return theme.Panel(title, panelW, panelH, body, accent) + "\n" + g.renderKeybar("", scrollHelp, keys.PageDown, keys.Tabs, keys.LogBack)
 }
 
 func (g *Game) logLines(st *sim.State, innerW int) []string {
@@ -123,7 +139,7 @@ func (g *Game) styleRunLogRest(rest string, r sim.RunRecord, outcome, sign strin
 var onboardPages = []string{
 	theme.TxtStyle.Render("Welcome, pilot. Mine the belts, bank credits, upgrade your ship."),
 	theme.TxtStyle.Render("Chart → Belt → Mine → Escape → Summary. You must leave manually."),
-	theme.TxtStyle.Render("B bails early (yellow); Enter departs once depleted (green)."),
+	theme.TxtStyle.Render("Q bails early with what you hold; Q departs once the rock is empty."),
 	theme.TxtStyle.Render("Pirates may demand tribute or attack — fleeing takes time, and"),
 	theme.TxtStyle.Render("hull loss can destroy your ship. Ships are lives — mine wisely."),
 }

@@ -14,8 +14,7 @@ func (g *Game) keySummary(k string) []tea.Cmd {
 	if g.lastOutcome != nil && g.lastOutcome.Kind == sim.OutcomeShipLost {
 		// No belt to return to — the ship, its cargo, and its upgrades are
 		// gone and the pilot has already respawned at the local dock.
-		switch k {
-		case "enter", "e", "q":
+		if is(k, keys.Respawn) {
 			snap, _ := g.sess.Dock(g.now)
 			g.scr = scrChart
 			g.lastOutcome = nil
@@ -23,11 +22,11 @@ func (g *Game) keySummary(k string) []tea.Cmd {
 		}
 		return nil
 	}
-	switch k {
-	case "enter", "e":
+	switch {
+	case is(k, keys.Continue):
 		g.scr = scrBelt
 		g.lastOutcome = nil
-	case "q":
+	case is(k, keys.SummaryDock):
 		snap, _ := g.sess.Dock(g.now)
 		g.scr = scrChart
 		g.lastOutcome = nil
@@ -70,8 +69,7 @@ func (g *Game) renderSummary() string {
 	content := theme.Panel("RUN SUMMARY", panelW, panelH, body, accent)
 	g.hitPanelLine(panelBodyH-2, 1, continueBtn, "btn:summary:continue", nil)
 	g.hitPanelLine(panelBodyH-1, 1, dockBtn, "btn:summary:dock", nil)
-	hint := "[E/ENTER] RETURN TO BELT · [Q] DOCK AT PORT"
-	return content + "\n" + g.renderKeybar(hint)
+	return content + "\n" + g.renderKeybar("", keys.Continue, keys.SummaryDock)
 }
 
 // renderShipLostSummary is the dock respawn recap shown right after the
@@ -101,6 +99,5 @@ func (g *Game) renderShipLostSummary(out *sim.RunOutcome) string {
 	body := strings.Join(bottomAlignPanelLines(header, footer, panelBodyH), "\n")
 	content := theme.Panel("RESPAWN — SHIP LOST", panelW, panelH, body, accent)
 	g.hitPanelLine(panelBodyH-1, 1, dockBtn, "btn:summary:dock", nil)
-	hint := "[E/ENTER] RESPAWN AT DOCK"
-	return content + "\n" + g.renderKeybar(hint)
+	return content + "\n" + g.renderKeybar("", keys.Respawn)
 }

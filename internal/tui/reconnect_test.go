@@ -122,17 +122,17 @@ func TestChartRendersServicesOfflineWhileInBelt(t *testing.T) {
 	})
 	g.scr = scrChart
 	out := ansi.Strip(g.renderChart())
-	if !strings.Contains(out, "RETURN TO BELT") {
+	if !strings.Contains(out, "return to belt") {
 		t.Fatalf("chart offers no way back to the belt:\n%s", out)
 	}
-	if !strings.Contains(out, "IN BELT") {
-		t.Fatalf("chart does not say why services are refusing:\n%s", out)
+	if !strings.Contains(ansi.Strip(g.View().Content), "IN BELT") {
+		t.Fatalf("chart does not say the ship is out at the belt:\n%s", out)
 	}
 
 	dockedGame := reconnectTestGame(t, nil)
 	dockedGame.scr = scrChart
 	dockedOut := ansi.Strip(dockedGame.renderChart())
-	if strings.Contains(dockedOut, "RETURN TO BELT") {
+	if strings.Contains(dockedOut, "return to belt") {
 		t.Fatalf("docked chart wrongly offers RETURN TO BELT:\n%s", dockedOut)
 	}
 }

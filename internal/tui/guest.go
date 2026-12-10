@@ -42,6 +42,9 @@ func (g *Game) renderGuestQuit() string {
 }
 func (g *Game) guestFrame(frame string) string {
 	lines := strings.Split(frame, "\n")
+	if isMenuScreen(g.scr) && g.overlay == ovNone && !g.combatIntroActive {
+		return frame // renderTabs carries the notice beside the tabs
+	}
 	lines[0] = theme.Gold.Render(clipFrameLine("GUEST · NOT SAVED — leaving the game resets progress", g.contentWidth()))
 	return strings.Join(lines, "\n")
 }

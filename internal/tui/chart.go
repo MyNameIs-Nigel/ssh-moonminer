@@ -6,7 +6,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mynameis-nigel/ssh-moonminer/internal/sim"
 	"github.com/mynameis-nigel/ssh-moonminer/internal/tui/theme"
@@ -14,7 +13,9 @@ import (
 
 func (g *Game) keyChart(k string) []tea.Cmd {
 	st := g.snap.State
-	n := len(g.content.Worlds)
+	if g.keyChartLevel(k) {
+		return nil
+	}
 	// Belt-and-suspenders for a pilot who reaches the chart while still out at
 	// a belt: every port service is IsDocked()-gated, so the chart would be a
 	// dead end. Enter becomes RETURN TO BELT — deliberately a pure screen
@@ -23,27 +24,23 @@ func (g *Game) keyChart(k string) []tea.Cmd {
 	// service they did not fly back to buy.
 	// See docs/framework/05-reconnect-and-location-restore.md.
 	if !st.IsDocked() {
-		switch k {
-		case "enter", " ":
+		switch {
+		case is(k, keys.ReturnBelt):
 			g.scr = scrBelt
 			g.rockSel = 0
 			return nil
-		case "f", "r", "c", "i", "e", "j", "h":
+		case is(k, keys.Refuel, keys.Repair, keys.Sell, keys.Insurance, keys.Shipyard, keys.Certify, keys.Ferry):
 			g.setFlash("STILL IN BELT — RETURN TO BELT, THEN [Q] DOCK")
 			return nil
 		}
 	}
-	switch k {
-	case "up", "w":
-		g.worldSel = (g.worldSel - 1 + n) % n
-	case "down", "s":
-		g.worldSel = (g.worldSel + 1) % n
-	case "j":
+	switch {
+	case is(k, keys.Certify):
 		g.overlay = ovCertify
-	case "h":
+	case is(k, keys.Ferry):
 		g.ferrySel = 0
 		g.overlay = ovFerry
-	case "enter", " ":
+	case is(k, keys.Fly):
 		if w := g.content.WorldByIndex(g.worldSel); w != nil && w.SystemID != st.SystemID {
 			g.openJumpConfirm()
 			return nil
@@ -57,33 +54,33 @@ func (g *Game) keyChart(k string) []tea.Cmd {
 			g.rockSel = 0
 		}
 		return g.refreshSnap(snap, err)
-	case "f":
+	case is(k, keys.Refuel):
 		snap, err := g.sess.Refuel(g.now)
 		return g.refreshSnap(snap, err)
-	case "r":
+	case is(k, keys.Repair):
 		snap, err := g.sess.Repair(g.now)
 		return g.refreshSnap(snap, err)
-	case "c":
+	case is(k, keys.Sell):
 		snap, err := g.sess.SellCargo(g.now)
 		return g.refreshSnap(snap, err)
-	case "e":
+	case is(k, keys.Shipyard):
 		g.scr = scrShipyard
 		g.shipyardPane = 0
-	case "x":
+	case is(k, keys.Log):
 		g.scr = scrLog
-	case "i":
+	case is(k, keys.Insurance):
 		if sim.InsuranceEligible(&st, g.content) {
 			snap, err := g.sess.Insurance(g.now)
 			return g.refreshSnap(snap, err)
 		}
-	case "z":
+	case is(k, keys.Tweaks):
 		if g.overlay == ovTweaks {
 			g.overlay = ovNone
 		} else {
 			g.tweaksSel = 0
 			g.overlay = ovTweaks
 		}
-	case "q":
+	case is(k, keys.Quit):
 		return g.requestQuit()
 	}
 	return nil
@@ -93,6 +90,8 @@ func (g *Game) renderScreen() string {
 	switch g.scr {
 	case scrChart:
 		return g.renderChart()
+	case scrPort:
+		return g.renderPort()
 	case scrShipyard:
 		return g.renderShipyard()
 	case scrBelt:
@@ -108,108 +107,46 @@ func (g *Game) renderScreen() string {
 }
 
 func (g *Game) renderChart() string {
-	st := g.snap.State
-	leftW, rightW := chartPaneWidths(g.contentWidth())
+	st := &g.snap.State
+	mapW, cardW := chartPaneWidths(g.contentWidth())
 	panelH := g.bodyHeight()
-	panelBodyH := panelH - 2
+	innerW, innerH := mapW-2, panelH-2
+	cardInner := cardW - 3 // border both sides plus a one-column left pad
 	accent := theme.Accent(theme.HueCyan)
-	var leftLines []string
-	type chartWorldHit struct {
-		row  int
-		line string
-		idx  int
-	}
-	var worldHits []chartWorldHit
-	for _, system := range g.content.Systems {
-		currentSystem := system.ID == st.SystemID
-		systemGlyph := theme.Glyph("diamond", st.Settings.ASCIISafe)
-		systemLabel := systemGlyph + " " + system.Name
-		if currentSystem {
-			systemGlyph = theme.Glyph("diamond_filled", st.Settings.ASCIISafe)
-			systemLabel = systemGlyph + " " + system.Name
-		} else if sim.JumpLockReason(&st, g.content, system.ID) != "" {
-			systemLabel += " — " + theme.Red.Render("LOCKED")
-		} else {
-			systemLabel += " — " + theme.Red.Render("NOT IN SYSTEM")
-		}
-		systemHeader := theme.Violet.Render(systemLabel)
-		if currentSystem {
-			systemHeader = theme.Bright.Bold(true).Render(systemLabel)
-		}
-		leftLines = append(leftLines, systemHeader)
-		for i, w := range g.content.Worlds {
-			if w.SystemID != system.ID {
-				continue
-			}
-			marker := "  "
-			sel := i == g.worldSel
-			if sel {
-				marker = "▸ "
-			}
-			status := ""
-			if currentSystem {
-				lock := sim.RouteLockReason(&st, g.content, i)
-				status = fmt.Sprintf("%s %d", theme.Glyph("fuel", st.Settings.ASCIISafe), w.TravelFuel)
-				if sim.RemainingCargoCapacity(&st, g.content) <= 0 {
-					status = theme.Red.Render("HOLD FULL — SELL CARGO")
-				} else if lock != "" {
-					status = theme.Red.Render(lock)
-				} else if !sim.CanDepart(&st, g.content, i) {
-					status = theme.Red.Render(status)
-				} else {
-					status = theme.Amber.Render(status)
-				}
-			}
-			namePart := fmt.Sprintf("%s%s  %s", marker, w.Name, w.Sub)
-			line := theme.OptionHC(theme.HueCyan, sel, st.Settings.HighContrast || currentSystem).Render(namePart)
-			if status != "" {
-				line += "  " + status
-			}
-			line = ansi.Truncate(line, leftW-2, "…")
-			leftLines = append(leftLines, line)
-			worldHits = append(worldHits, chartWorldHit{len(leftLines) - 1, line, i})
-		}
-	}
-	leftFooter := []string{}
-	if g.worldSel >= 0 && g.worldSel < len(g.content.Worlds) {
-		leftFooter = g.chartFooterLines(g.content.Worlds[g.worldSel].Desc, leftW-2, panelBodyH-4)
-	}
-	selRow := -1
-	for _, h := range worldHits {
-		if h.idx == g.worldSel {
-			selRow = h.row
-			break
-		}
-	}
-	leftBodyLines, leftScroll := panelViewportWithFooter(leftLines, leftFooter, panelBodyH, selRow)
-	for _, h := range worldHits {
-		visRow := h.row - leftScroll
-		if visRow >= 0 && visRow < len(leftBodyLines)-len(leftFooter) {
-			g.hitPanelLine(visRow, 1, h.line, fmt.Sprintf("world:%d", h.idx), h.idx)
-		}
-	}
-	leftBody := strings.Join(leftBodyLines, "\n")
 
-	docked := st.IsDocked()
-	rightBody := g.renderChartServices(leftW+1, rightW-2, panelBodyH)
-
-	chartTitle := "STAR CHART"
-	if system := g.content.SystemByID(st.SystemID); system != nil {
-		chartTitle += " — " + system.Name
-	}
-	servicesTitle := "PORT SERVICES"
-	if !docked {
-		servicesTitle = "PORT SERVICES — OFFLINE"
+	var mapBody, mapTitle, cardTitle string
+	var card []string
+	var bar string
+	if g.chartLevel == chartStars {
+		mapTitle = "STAR CHART — STARS"
+		mapBody = g.renderStarMap(innerW, innerH)
+		card = g.renderSystemCard(cardInner, innerH)
+		cardTitle = "SYSTEM"
+		g.addHit(mapW+2, panelBodyY(0), cardInner, 1, fmt.Sprintf("system:%d", g.starSel), g.starSel)
+		bar = g.renderKeybar("", keys.ChartPrev, keys.ChartZoom, keys.Tabs, keys.Tweaks, keys.Help, keys.Quit)
+	} else {
+		sys := g.content.Systems[g.chartSystemIdx()]
+		mapTitle = "STAR CHART — " + sys.Name
+		mapBody = g.renderRingMap(sys.ID, innerW, innerH)
+		var titleRows, actionRow int
+		var actionID string
+		card, titleRows, actionRow, actionID = g.renderWorldCard(cardInner, innerH)
+		cardTitle = "BRIEFING"
+		g.addHit(mapW+2, panelBodyY(0), cardInner, titleRows, fmt.Sprintf("world:%d", g.worldSel), g.worldSel)
+		if actionRow >= 0 && actionID != "" {
+			g.addHit(mapW+2, panelBodyY(actionRow), cardInner, 1, actionID, nil)
+		}
+		launch := keys.Fly
+		if !st.IsDocked() {
+			launch = keys.ReturnBelt
+		}
+		bar = g.renderKeybar("", ringHelp, keys.ChartLeft, launch, keys.ChartOut, keys.Tabs, keys.Help, keys.Quit)
 	}
 	body := lipgloss.JoinHorizontal(lipgloss.Top,
-		theme.Panel(chartTitle, leftW, panelH, leftBody, accent),
-		theme.Panel(servicesTitle, rightW, panelH, rightBody, accent),
+		theme.Panel(mapTitle, mapW, panelH, mapBody, accent),
+		theme.Panel(cardTitle, cardW, panelH, padLines(strings.Join(card, "\n"), 1), accent),
 	)
-	hint := "W/S SELECT · ENTER FLY · C SELL · E YARD · X LOG · Z TWEAKS · ? HELP · Q QUIT"
-	if !docked {
-		hint = "ENTER RETURN TO BELT · X LOG · Z TWEAKS · ? HELP · Q QUIT"
-	}
-	return body + "\n" + g.renderKeybar(hint)
+	return body + "\n" + bar
 }
 
 const doubleClickMS = 400
@@ -238,7 +175,7 @@ func (g *Game) updateClick(m tea.MouseClickMsg) []tea.Cmd {
 			return g.keyShipyard("x")
 		case "btn:log":
 			return g.keyChart("x")
-		case "btn:return-belt":
+		case "btn:return-belt", "btn:launch":
 			return g.keyChart("enter")
 		case "btn:scan":
 			return g.keyBelt("e")
@@ -266,11 +203,30 @@ func (g *Game) updateClick(m tea.MouseClickMsg) []tea.Cmd {
 			return g.keySummary("q")
 		}
 
+		switch {
+		case strings.HasPrefix(b.ID, "tab:"):
+			if idx, ok := b.Data.(int); ok {
+				g.switchTab(menuTabs[idx].key)
+			}
+			return nil
+		case strings.HasPrefix(b.ID, "port:"):
+			if idx, ok := b.Data.(int); ok {
+				services := g.portServices()
+				if idx < len(services) {
+					g.portSel = idx
+					return g.activatePortService(services[idx])
+				}
+			}
+			return nil
+		}
+
 		// Lists: single click selects, double click activates.
 		now := g.now * 1000
 		if b.ID == g.lastClickID && now-g.lastClickAt < doubleClickMS {
 			switch {
 			case strings.HasPrefix(b.ID, "world:"):
+				return g.keyChart("enter")
+			case strings.HasPrefix(b.ID, "system:"):
 				return g.keyChart("enter")
 			case strings.HasPrefix(b.ID, "belt:"):
 				return g.keyBelt("enter")
@@ -286,6 +242,10 @@ func (g *Game) updateClick(m tea.MouseClickMsg) []tea.Cmd {
 		case strings.HasPrefix(b.ID, "world:"):
 			if idx, ok := b.Data.(int); ok {
 				g.worldSel = idx
+			}
+		case strings.HasPrefix(b.ID, "system:"):
+			if idx, ok := b.Data.(int); ok {
+				g.starSel = idx
 			}
 		case strings.HasPrefix(b.ID, "belt:"):
 			if idx, ok := b.Data.(int); ok {
@@ -335,6 +295,11 @@ func (g *Game) updateWheel(m tea.MouseWheelMsg) []tea.Cmd {
 			return g.keyLog("up")
 		}
 		return g.keyLog("down")
+	case scrPort:
+		if delta < 0 {
+			return g.keyPort("up")
+		}
+		return g.keyPort("down")
 	}
 	return nil
 }

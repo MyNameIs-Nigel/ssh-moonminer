@@ -16,12 +16,12 @@ func TestMiningMinimumViewportDoesNotSilentlyClipStatusMeaning(t *testing.T) {
 	out := g.View().Content
 	assertPhysicalBounds(t, out, 80, 24)
 	assertSemanticAnchors(t, out,
-		"CURRENT CUT VALUE",
-		"123",
-		fmt.Sprintf("of ◈ %d", ast.Value),
-		"(not sold)",
+		"HAUL",
+		"◈ 123",
+		fmt.Sprintf("of ◈ %s in rock", commas(ast.Value)),
+		"UNSOLD",
 		"PIRATE ETA",
-		"[Q] BAIL",
+		"BAIL",
 	)
 }
 
@@ -52,8 +52,8 @@ func TestResponsiveHitboxesFollowRenderedControls(t *testing.T) {
 			g := newResponsiveTestGame(t, vp.w, vp.h)
 			out := g.View().Content
 			assertHitboxAtText(t, g, out, g.content.Worlds[0].Name, "world:0")
-			assertHitboxAtText(t, g, out, "REFUEL", "svc:refuel")
-			assertHitboxAtText(t, g, out, "SHIPYARD", "btn:shipyard")
+			assertHitboxAtText(t, g, out, "buy nav permit", "btn:launch")
+			assertHitboxAtText(t, g, out, "3 SHIPYARD", "tab:2")
 		})
 
 		t.Run(vp.String()+"/shipyard", func(t *testing.T) {
@@ -110,7 +110,7 @@ func TestChartDescriptionKeepsItsFinalClauseAtEveryViewport(t *testing.T) {
 
 			out := g.View().Content
 			assertPhysicalBounds(t, out, vp.w, vp.h)
-			assertSemanticAnchors(t, out, "STAR CHART", finalClause, "PORT SERVICES")
+			assertSemanticAnchors(t, out, "STAR CHART", finalClause, "BRIEFING")
 		})
 	}
 }

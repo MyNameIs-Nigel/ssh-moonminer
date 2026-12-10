@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/bubbles/v2/key"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -179,9 +180,11 @@ func mustAllocateFlex(available int, specs []FlexSpec) []int {
 	return widths
 }
 
-// chartPaneWidths allocates the STAR CHART / PORT SERVICES split (40/40 min, 1:1).
+// chartPaneWidths allocates the star map / briefing card split, which the
+// port's services / detail panes share (44/36 min, 3:1): the map takes the
+// room and the card grows slowly.
 func chartPaneWidths(frameW int) (left, right int) {
-	widths := mustAllocateFlex(frameW, []FlexSpec{{Min: 40, Weight: 1}, {Min: 40, Weight: 1}})
+	widths := mustAllocateFlex(frameW, []FlexSpec{{Min: 44, Weight: 3}, {Min: 36, Weight: 1}})
 	return widths[0], widths[1]
 }
 
@@ -191,12 +194,6 @@ func shipyardPaneWidths(frameW int) (hangar, loadout, status int) {
 		{Min: 24, Weight: 3}, {Min: 32, Weight: 4}, {Min: 24, Weight: 3},
 	})
 	return widths[0], widths[1], widths[2]
-}
-
-// miningRunPaneWidths allocates STATUS-ACTIONS / TACTICAL VIEWPORT (46/34 min, 3:2).
-func miningRunPaneWidths(frameW int) (left, right int) {
-	widths := mustAllocateFlex(frameW, []FlexSpec{{Min: 46, Weight: 3}, {Min: 34, Weight: 2}})
-	return widths[0], widths[1]
 }
 
 // clipFrameLine trims a styled line to frame display width with balanced ANSI.
@@ -267,7 +264,7 @@ func (g *Game) positionCockpit(body string) string {
 
 // renderBottomKeybar pads the body to the flexible frame body height and
 // attaches the shared two-row keybar at the frame bottom.
-func (g *Game) renderBottomKeybar(body, hint string) string {
+func (g *Game) renderBottomKeybar(body, status string, bindings ...key.Binding) string {
 	lines := strings.Split(body, "\n")
 	bodyH := g.bodyHeight()
 	for len(lines) < bodyH {
@@ -276,7 +273,7 @@ func (g *Game) renderBottomKeybar(body, hint string) string {
 	if len(lines) > bodyH {
 		lines = lines[:bodyH]
 	}
-	return strings.Join(lines, "\n") + "\n" + g.renderKeybar(hint)
+	return strings.Join(lines, "\n") + "\n" + g.renderKeybar(status, bindings...)
 }
 
 // panelBodyY returns the frame row for a line index inside a bordered panel body.
