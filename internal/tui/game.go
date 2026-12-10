@@ -540,6 +540,8 @@ func (g *Game) View() tea.View {
 	}
 	v := tea.NewView(body)
 	v.AltScreen = true
+	v.BackgroundColor = theme.Background
+	v.ForegroundColor = theme.Foreground
 	v.WindowTitle = fmt.Sprintf("MOON MINER — %s", strings.ToUpper(g.id.Label()))
 	return v
 }

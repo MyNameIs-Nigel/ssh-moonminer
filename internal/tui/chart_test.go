@@ -8,7 +8,7 @@ import (
 )
 
 func TestHighContrastSelectionPreservesNestedColor(t *testing.T) {
-	fuel := theme.Amber.Render("⛽ 6")
+	fuel := theme.Amber.Render("▮ 6")
 	namePart := "▸ VESTA  MID BELT"
 	line := theme.OptionHC(theme.HueCyan, true, true).Render(namePart) + "  " + fuel
 	if hasBareANSICode(line) {

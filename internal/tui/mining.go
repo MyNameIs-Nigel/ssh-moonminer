@@ -175,7 +175,7 @@ func (g *Game) renderDrilling(st *sim.State, run *sim.ActiveRun, ast *sim.Astero
 			label = theme.Gold.Render(label)
 		}
 		leftLines = append(leftLines,
-			theme.Gold.Render("⚙ PRESSURE POINT ACTIVE"),
+			theme.Gold.Render("◉ PRESSURE POINT ACTIVE"),
 			fmt.Sprintf("  %s %s %s", theme.RampBar(remainingPct, 16, false),
 				theme.GaugeStyle(remainingPct, false).Render(fmt.Sprintf("%.1fs", remainingSecs)), label),
 		)

@@ -29,6 +29,15 @@ var (
 	emptyC     = "#0d3252"
 )
 
+// Background and Foreground are the terminal default colours the game paints
+// through tea.View, so the phosphor theme no longer sits on whatever
+// background the player's terminal happens to use. Setting the foreground
+// too keeps unstyled text readable on light-themed terminals.
+var (
+	Background = lipgloss.Color(bgC)
+	Foreground = lipgloss.Color(txtC)
+)
+
 // Hue identifies a semantic color family for Option() styling.
 type Hue int
 
@@ -54,13 +63,13 @@ func Glyph(name string, asciiSafe bool) string {
 		case "credit":
 			return "◈"
 		case "fuel":
-			return "⛽"
+			return "▮"
 		case "skull":
-			return "☠"
+			return "✕"
 		case "drill":
-			return "⛏"
+			return "▾"
 		case "gear":
-			return "⚙"
+			return "✱"
 		case "common":
 			return "◇"
 		case "uncommon":
@@ -70,9 +79,9 @@ func Glyph(name string, asciiSafe bool) string {
 		case "legendary":
 			return "★"
 		case "slot_utility":
-			return "⚙"
+			return "✱"
 		case "slot_weapon":
-			return "⚔"
+			return "✕"
 		case "slot_internal":
 			return "▣"
 		case "slot_jumpdrive":
