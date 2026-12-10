@@ -124,3 +124,16 @@ reduced motion is off; it stops itself when the run ends. Gauges ease to new
 readings on `harmonica` springs, the radar sweeps and the pressure point
 pulses. Without the loop (reduced motion, tests, captures) every gauge shows
 its exact reading. The sim's tick and the 1 Hz clock are unchanged.
+
+## Layers and hit-testing
+
+Modal overlays (help, tweaks, pickers, confirmations) and toasts are Lip Gloss
+`Layer`s stacked over the frame by a `Compositor` (`layers.go`), rather than
+spliced into lines by hand. A modal fades the frame beneath it, with SGR faint
+re-applied after every reset so nested styles keep the fade.
+
+Mouse targets go through the same model. `hitbox.Registry` keeps its API
+(`Add`, `At`, `All`, `Clear`), but every box becomes an undrawn layer stacked
+in registration order, and `At` is `Compositor.Hit`: the topmost box wins, as
+before. Hitboxes stay in frame coordinates; `Game.hitAt` still converts from
+terminal coordinates.

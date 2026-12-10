@@ -203,15 +203,7 @@ func (g *Game) renderToast(frame string) string {
 	// Inside the bottom-right corner of the body, clear of panel borders.
 	x0 := max(0, layout.Width-w-2)
 	y0 := layout.Height - keybarH - h - 1
-	base := normalizeFrameLines(strings.Split(frame, "\n"), layout.Width, layout.Height)
-	for i, line := range lines {
-		row := y0 + i
-		if row < 0 || row >= len(base) {
-			continue
-		}
-		base[row] = overlayLine(base[row], x0, line, layout.Width)
-	}
-	return strings.Join(base, "\n")
+	return g.composeFrame(frame, false, floatLayer{id: "toast", content: toast, x: x0, y: y0})
 }
 
 // commas formats n with thousands separators.

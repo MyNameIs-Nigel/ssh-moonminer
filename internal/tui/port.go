@@ -328,7 +328,14 @@ func (g *Game) renderCertifySummary(w int) []string {
 		if q.Have >= q.Need {
 			mark = theme.Green.Render(good)
 		}
-		lines = append(lines, fmt.Sprintf("%s %s  %s", mark, q.Label, theme.DimStyle.Render(fmt.Sprintf("%d / %d", q.Have, q.Need))))
+		label := mark + " " + q.Label
+		progress := theme.DimStyle.Render(fmt.Sprintf("%s / %s", commas(q.Have), commas(q.Need)))
+		if lipgloss.Width(label)+lipgloss.Width(progress)+2 > w {
+			// Long requirement names keep their progress on the next line.
+			lines = append(lines, label, valueRow("", progress, w))
+			continue
+		}
+		lines = append(lines, valueRow(label, progress, w))
 	}
 	return lines
 }

@@ -303,7 +303,12 @@ func actionBanner(segs []bannerSeg, w int, bg string) (string, []bannerHit) {
 // foregrounds and the strip stays solid from end to end.
 func tintBG(s, hex string) string {
 	p := parseHex(hex)
-	on := fmt.Sprintf("\x1b[48;2;%d;%d;%dm", p[0], p[1], p[2])
+	return underSGR(s, fmt.Sprintf("\x1b[48;2;%d;%d;%dm", p[0], p[1], p[2]))
+}
+
+// underSGR applies an SGR attribute to a whole styled line, re-applying it
+// after every reset inside so nested styles cannot switch it off.
+func underSGR(s, on string) string {
 	s = strings.ReplaceAll(s, "\x1b[0m", "\x1b[0m"+on)
 	s = strings.ReplaceAll(s, "\x1b[m", "\x1b[m"+on)
 	return on + s + "\x1b[m"
