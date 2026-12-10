@@ -153,6 +153,10 @@ type Game struct {
 	// showing (any key, or a ~2s timer, dismisses it).
 	combatEntered     bool
 	combatIntroActive bool
+
+	// Cockpit animation (anim.go) and the run journal (cockpit_log.go).
+	anim    cockpitAnim
+	journal runJournal
 }
 
 // NewGame constructs the session UI.
@@ -298,13 +302,17 @@ func (g *Game) updateScreen(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, listenSnaps(g.sess))
 			break
 		}
+		prev := g.snap.State
 		g.snap = sim.Snapshot(m)
+		g.observeSnap(&prev, &g.snap.State)
 		if g.snap.State.Run != nil && g.scr != scrMining {
 			g.scr = scrMining
 		}
 		cmds = append(cmds, g.syncCombatEntry()...)
 		cmds = append(cmds, g.consumeRunOutcome()...)
 		cmds = append(cmds, listenSnaps(g.sess))
+	case animMsg:
+		cmds = append(cmds, g.stepAnim(m))
 	case combatIntroDoneMsg:
 		g.combatIntroActive = false
 	case kickedMsg:
@@ -350,6 +358,7 @@ func (g *Game) updateScreen(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		cmds = append(cmds, g.updateWheel(m)...)
 	}
+	cmds = append(cmds, g.ensureAnim())
 
 	return g, tea.Batch(cmds...)
 }
@@ -511,7 +520,9 @@ func (g *Game) refreshSnap(snap sim.Snapshot, err error) []tea.Cmd {
 	if snap.Revision < g.snap.Revision {
 		return nil
 	}
+	prev := g.snap.State
 	g.snap = snap
+	g.observeSnap(&prev, &g.snap.State)
 	if g.snap.State.Run != nil {
 		g.scr = scrMining
 	}
@@ -583,6 +594,9 @@ func (g *Game) screenAccent() string {
 func (g *Game) renderChrome() string {
 	if isMenuScreen(g.scr) {
 		return g.renderTabs()
+	}
+	if g.scr == scrMining && g.snap.State.Run != nil {
+		return g.renderRunChrome()
 	}
 	st := g.snap.State
 	fuelAmount := sim.FuelAmount(&st, g.content)

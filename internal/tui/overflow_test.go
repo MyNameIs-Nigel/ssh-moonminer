@@ -16,12 +16,12 @@ func TestMiningMinimumViewportDoesNotSilentlyClipStatusMeaning(t *testing.T) {
 	out := g.View().Content
 	assertPhysicalBounds(t, out, 80, 24)
 	assertSemanticAnchors(t, out,
-		"CURRENT CUT VALUE",
-		"123",
-		fmt.Sprintf("of ◈ %d", ast.Value),
-		"(not sold)",
+		"HAUL",
+		"◈ 123",
+		fmt.Sprintf("of ◈ %s in rock", commas(ast.Value)),
+		"UNSOLD",
 		"PIRATE ETA",
-		"[Q] BAIL",
+		"BAIL",
 	)
 }
 

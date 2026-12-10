@@ -74,13 +74,13 @@ func TestStarMapShowsWhyRemoteSystemsAreLocked(t *testing.T) {
 func TestPirateRadarShowsJammerCountdownBeforeETA(t *testing.T) {
 	g := newChartGame(t, 80, 24)
 	run := &sim.ActiveRun{JammerRemaining: 7.6, PirateETAMin: 4, PirateETAMax: 8}
-	out := ansi.Strip(g.renderPirateRadar(run))
-	if !strings.Contains(out, "JAMMED 8s") || strings.Contains(out, "PIRATE ETA") {
+	out := ansi.Strip(strings.Join(g.threatLines(run, 30), "\n"))
+	if !strings.Contains(out, "8s left") || strings.Contains(out, "PIRATE ETA") {
 		t.Fatalf("jammed radar should hide ETA behind its countdown:\n%s", out)
 	}
 	run.JammerRemaining = 0
-	out = ansi.Strip(g.renderPirateRadar(run))
-	if !strings.Contains(out, "PIRATE ETA ~4-8s") {
+	out = ansi.Strip(strings.Join(g.threatLines(run, 30), "\n"))
+	if !strings.Contains(out, "PIRATE ETA") || !strings.Contains(out, "~4–8 s") {
 		t.Fatalf("radar should reveal ETA after jammer expiry:\n%s", out)
 	}
 }

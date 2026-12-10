@@ -143,8 +143,9 @@ Asteroid rarity tiers (the one place color breaks from blue monochrome):
   144×48, then centers horizontally and vertically inside larger terminals.
   Larger frames get more breathing room, reflow, and taller scroll viewports,
   never extra gameplay information. Chart is a 44/36 map and briefing split (3:1 flex, see tui/07); Shipyard
-  uses 24/32/24 HANGAR/LOADOUT/STATUS minima with 3/4/3 flex; Mining/Combat
-  uses 46/34 STATUS/TACTICAL minima with 3/2 flex. See
+  uses 24/32/24 HANGAR/LOADOUT/STATUS minima with 3/4/3 flex; runs use the
+  Cockpit: SYSTEMS 34 / scene 46 (2:3) below 110 columns, SYSTEMS 32 /
+  scene 46 / THREAT 32 (2:5:2) from 110 (tui/07). See
   [tui/06-responsive-menu-overhaul.md](tui/06-responsive-menu-overhaul.md).
 
 ## Controls (global contract)

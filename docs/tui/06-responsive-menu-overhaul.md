@@ -175,6 +175,9 @@ never steals body rows from the other regions.
 | STATUS / ACTIONS | 46 | 3 |
 | TACTICAL VIEWPORT | 34 | 2 |
 
+> Superseded for run screens by [07](07-ops-console-deep-field-cockpit.md):
+> the Cockpit is 34/46 (2:3) below 110 columns and 32/46/32 (2:5:2) from 110.
+
 The minimum is 46/34. Extra width follows 3/2; at 144 columns the result is
 84/60. Drilling, tribute, escape, combat, and event treatments use this same
 split so controls do not jump horizontally when run state changes. The left

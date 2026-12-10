@@ -69,530 +69,349 @@ func (g *Game) renderMining() string {
 		return g.renderBelt()
 	}
 	ast, _ := sim.FindAsteroid(&st, run.AsteroidID)
-	name := "???"
-	tier := 0
-	value := 0
-	if ast != nil {
-		name, tier, value = ast.Name, ast.Tier, ast.Value
-	}
-
 	switch run.Phase {
 	case sim.PhaseTribute:
-		return g.renderTribute(&st, run, name, tier, value)
+		return g.renderTribute(&st, run, ast)
 	case sim.PhaseEscaping:
-		return g.renderEscape(&st, run, name, tier)
+		return g.renderEscape(&st, run, ast)
 	case sim.PhaseCombat:
 		return g.renderCombat(&st, run)
 	default:
-		return g.renderDrilling(&st, run, ast, name, tier, value)
+		return g.renderDrilling(&st, run, ast)
 	}
 }
 
-func (g *Game) renderEventBadge(st *sim.State, run *sim.ActiveRun) string {
+// eventBadge names the hazard in play, for the top of the viewport.
+func (g *Game) eventBadge(run *sim.ActiveRun) (string, string) {
 	if run.ActiveEvent == nil {
-		return ""
+		return "", ""
 	}
 	switch run.ActiveEvent.Kind {
 	case sim.EventPowerOutage:
-		return theme.DimStyle.Render("░░ POWER OUTAGE — SYSTEMS DARK ░░")
+		return "POWER OUTAGE — SYSTEMS DARK", theme.HexDim
 	case sim.EventRadarBlackout:
-		return theme.Red.Render("▓▓ RADAR BLACKOUT — SIGNAL LOST ▓▓")
+		return "RADAR BLACKOUT — SIGNAL LOST", theme.HexRed
 	case sim.EventLifeSupportFailure:
 		if run.LifeSupportBreached {
-			return theme.Red.Render("‼ LIFE SUPPORT FAILURE — LEAVE NOW ‼")
+			return "LIFE SUPPORT FAILURE — LEAVE NOW", theme.HexRed
 		}
-		return theme.Amber.Render(fmt.Sprintf("⚠ LIFE SUPPORT ALARM — %.0fs", run.ActiveEvent.Remaining))
+		return fmt.Sprintf("LIFE SUPPORT ALARM — %.0fs", run.ActiveEvent.Remaining), theme.HexAmber
 	case sim.EventCargoShift:
-		return theme.Amber.Render("▦ CARGO SHIFT — HOLD UNSTABLE, ESCAPE SLOWER")
+		return "CARGO SHIFT — ESCAPE SLOWER", theme.HexAmber
 	case sim.EventReactorSurge:
-		return theme.Amber.Render("☀ REACTOR SURGE — FUEL BURN SPIKING")
+		return "REACTOR SURGE — FUEL BURN SPIKING", theme.HexAmber
 	}
-	return ""
+	return "", ""
 }
 
-func (g *Game) renderDrilling(st *sim.State, run *sim.ActiveRun, ast *sim.Asteroid, name string, tier, value int) string {
-	// Resource left is always the asteroid's actual remaining ore. Filling a
-	// cargo hold stops the drill, but it must never make the rock look empty.
-	resourcePct := 0.0
-	if ast != nil && ast.Volume > 0 {
-		resourcePct = clampF(100*(1-sim.RunExtractedUnits(run)/float64(ast.Volume)), 0, 100)
+// opticalPanel draws the centre viewport around the rock. scale < 1 shows it
+// receding during the escape burn.
+func (g *Game) opticalPanel(run *sim.ActiveRun, ast *sim.Asteroid, title, accent string, w, h int, scale float64) ([]string, bool) {
+	meta := ""
+	if ast != nil {
+		meta = fmt.Sprintf("RANGE %.1f km", ast.Distance)
 	}
-	depleted := sim.RunDepleted(st, g.content, ast, run)
-	cargoFull := sim.RunCargoFull(st, g.content, run)
+	c, _, _, active := g.renderOptical(run, ast, w-2, h-2, scale)
+	if badge, col := g.eventBadge(run); badge != "" {
+		badge = " " + badge + " "
+		c.text(max(0, (c.w-lipgloss.Width(badge))/2), 1, badge, cellStyle{fg: theme.HexBG, bg: col, bold: true})
+	}
+	line := lipgloss.NewStyle().Foreground(lipgloss.Color(theme.HexLine))
+	frame := box(title, meta, w, h, nil, accent)
+	rows := strings.Split(c.String(), "\n")
+	for i, r := range rows {
+		if i+1 < len(frame)-1 {
+			frame[i+1] = line.Render("│") + r + line.Render("│")
+		}
+	}
+	return frame, active
+}
 
-	title := fmt.Sprintf("%s MINING SITE — %s (%s %s)", theme.Glyph("diamond", st.Settings.ASCIISafe),
-		name, g.content.Tiers.Glyphs[tier], g.content.Tiers.Labels[tier])
-	title = theme.Amber.Render(title)
-
-	fuelAmount := sim.FuelAmount(st, g.content)
-	fuelPct := fuelAmount / sim.TankSize(st, g.content) * 100
-	hullPct := sim.HullPct(st, g.content)
-
-	leftLines := []string{title}
-	if w := g.content.WorldByIndex(st.WorldIdx); w != nil && w.InstabilityPerSecond > 0 {
-		leftLines = append(leftLines, theme.Red.Render(fmt.Sprintf("BELT STABILITY %.0f%% · COLLAPSE IN %.0fs", run.BeltStability*100, run.BeltStability/w.InstabilityPerSecond)))
+// haulLines summarise the cargo at stake and anything unusual about the site.
+func (g *Game) haulLines(st *sim.State, run *sim.ActiveRun, ast *sim.Asteroid, w int) []string {
+	ascii := st.Settings.ASCIISafe
+	credit := theme.Glyph("credit", ascii)
+	value := 0
+	if ast != nil {
+		value = ast.Value
+	}
+	lines := []string{theme.Gold.Bold(true).Render(credit+" "+commas(run.CargoValue)) +
+		theme.DimStyle.Render(" of "+credit+" "+commas(value)+" in rock")}
+	if n := len(run.PressurePoints); n > 0 {
+		hits := 0
+		var pips strings.Builder
+		for _, pt := range run.PressurePoints {
+			switch pt.Status {
+			case sim.PressurePointHit:
+				hits++
+				pips.WriteString(theme.Green.Render("+"))
+			case sim.PressurePointMissed:
+				pips.WriteString(theme.Red.Render("x"))
+			case sim.PressurePointActive:
+				pips.WriteString(theme.Gold.Render(map[bool]string{true: "*", false: "◉"}[ascii]))
+			default:
+				pips.WriteString(theme.DimStyle.Render("·"))
+			}
+		}
+		lines = append(lines, spread(theme.DimStyle.Render("FRACTURES ")+pips.String(), theme.TxtStyle.Render(fmt.Sprintf("%d / %d", hits, n)), w))
+	}
+	if wd := g.content.WorldByIndex(st.WorldIdx); wd != nil && wd.InstabilityPerSecond > 0 {
+		lines = append(lines, theme.Red.Render(fmt.Sprintf("BELT %.0f%% · COLLAPSE %.0fs", run.BeltStability*100, run.BeltStability/wd.InstabilityPerSecond)))
 	}
 	if sim.FuelMinerRecoveryMul(st, g.content) > 0 {
 		if run.FuelAsteroid {
-			leftLines = append(leftLines, theme.Green.Render("FUEL SCAN: RICH VEIN — FUEL MINER RECOVERING DRILL BURN"))
+			lines = append(lines, theme.Green.Render("FUEL VEIN — DRILL BURN RECOVERED"))
 		} else {
-			leftLines = append(leftLines, theme.DimStyle.Render("FUEL SCAN: NO FUEL VEIN DETECTED"))
+			lines = append(lines, theme.DimStyle.Render("fuel scan: no vein"))
 		}
-	}
-	if badge := g.renderEventBadge(st, run); badge != "" {
-		leftLines = append(leftLines, badge)
 	}
 	if run.EMPActive {
-		leftLines = append(leftLines, theme.Cyan.Render(fmt.Sprintf("EMP LAUNCHER DEPLOYED — PIRATES STALLED %.0fs", run.EMPRemaining)))
-	}
-	leftLines = append(leftLines,
-		fmt.Sprintf("%s RESOURCE LEFT %s %s",
-			theme.Glyph("drill", st.Settings.ASCIISafe),
-			theme.DrillBar(resourcePct, 26),
-			theme.TxtStyle.Render(fmt.Sprintf("%3.0f%%", resourcePct))),
-		g.renderHullLine(st, hullPct, 26),
-		fmt.Sprintf("%s FUEL         %s %s",
-			theme.Glyph("fuel", st.Settings.ASCIISafe),
-			theme.FuelBar(fuelPct, 26),
-			theme.FuelStyle(fuelPct).Render(fmt.Sprintf("%.0f/%.0f %3.0f%%", fuelAmount, sim.TankSize(st, g.content), fuelPct))),
-		fmt.Sprintf("CURRENT CUT VALUE  %s %s of %s %s (not sold)",
-			theme.Glyph("credit", st.Settings.ASCIISafe), theme.Gold.Render(fmt.Sprintf("%d", run.CargoValue)),
-			theme.Glyph("credit", st.Settings.ASCIISafe), theme.TxtStyle.Render(fmt.Sprintf("%d", value))),
-	)
-
-	// Keep the countdown in the left status column. The pressure point itself
-	// still flashes on the asteroid, but its timer must remain readable without
-	// crossing the cockpit to the right-hand scanner/asteroid viewport.
-	skillRow := -1
-	if sc := run.SkillCheck; sc != nil {
-		remainingPct := clampF(100*(1-sc.Elapsed/sc.Window), 0, 100)
-		remainingSecs := math.Max(0, sc.Window-sc.Elapsed)
-		skillRow = len(leftLines)
-		label := "[E/SPACE] FRACTURE"
-		if !st.Settings.ReducedMotion && g.tickCount%2 == 0 {
-			label = theme.Gold.Bold(true).Render(label)
-		} else {
-			label = theme.Gold.Render(label)
-		}
-		leftLines = append(leftLines,
-			theme.Gold.Render("◉ PRESSURE POINT ACTIVE"),
-			fmt.Sprintf("  %s %s %s", theme.RampBar(remainingPct, 16, false),
-				theme.GaugeStyle(remainingPct, false).Render(fmt.Sprintf("%.1fs", remainingSecs)), label),
-		)
-	}
-
-	var actionLine string
-	if depleted {
-		actionLine = theme.Button("Q", "DEPART", "", true, theme.HueGreen)
-	} else if cargoFull {
-		actionLine = theme.Amber.Render("HOLD FULL — [Q] BAIL WITH CURRENT LOAD")
-	} else if st.Settings.ReducedMotion {
-		actionLine = theme.Amber.Render("[Q] BAIL !")
-	} else if g.tickCount%2 == 0 {
-		actionLine = theme.Amber.Render("[Q] BAIL")
-	} else {
-		actionLine = theme.Gold.Render("[Q] BAIL")
-	}
-	actionRow := len(leftLines)
-	leftLines = append(leftLines, actionLine)
-
-	_, rightW := g.miningColumnWidths()
-	bodyH := g.bodyHeight()
-	viewport, activePoint := g.renderAsteroidViewport(st, run, rightW, bodyH)
-
-	bar := keybar{keys: []key.Binding{keys.Bail}}
-	if depleted {
-		bar.keys = []key.Binding{keys.Depart}
-	}
-	if cargoFull {
-		bar.status = theme.Amber.Render("HOLD FULL")
-	}
-	if run.SkillCheck != nil {
-		bar.keys = append([]key.Binding{keys.Fracture}, bar.keys...)
-	}
-	if fuelPct <= 0 {
-		bar.status = theme.Red.Render("▼ TANKS DRY — DRILL PAUSED, DECIDE NOW")
-	}
-
-	return g.renderMiningRunSplit(leftLines[:actionRow], []string{actionLine}, viewport, bar, []miningHit{
-		{scroll: true, row: skillRow, line: "PRESSURE POINT ACTIVE", id: "btn:skillcheck", data: nil},
-		{pinned: true, row: 0, line: actionLine, id: "btn:bail", data: nil},
-	}, func(leftW, rightW, bodyH, topScroll int) {
-		if skillRow >= 0 {
-			if visRow := skillRow - topScroll; visRow >= 0 && visRow+1 < bodyH {
-				g.addHit(0, bodyLineY(visRow), leftW, 2, "btn:skillcheck", nil)
-			}
-		}
-		if activePoint {
-			g.addHit(leftW, bodyLineY(0), rightW, bodyH, "btn:skillcheck", nil)
-		}
-	})
-}
-
-func (g *Game) miningColumnWidths() (left, right int) {
-	return miningRunPaneWidths(g.contentWidth())
-}
-
-type miningHit struct {
-	scroll bool
-	pinned bool
-	row    int
-	line   string
-	id     string
-	data   any
-}
-
-// renderMiningRunSplit lays out the shared STATUS-ACTIONS / TACTICAL split used
-// by every mining-run phase renderer. scrollTop scrolls inside the column;
-// pinnedBottom rows stay visible at the foot.
-func (g *Game) renderMiningRunSplit(scrollTop, pinnedBottom []string, rightViewport string, bar keybar, hits []miningHit, wideHits func(leftW, rightW, bodyH, topScroll int)) string {
-	leftW, rightW := g.miningColumnWidths()
-	bodyH := g.bodyHeight()
-	leftLines, topScroll := layoutPinnedColumn(scrollTop, pinnedBottom, leftW, bodyH)
-	pinnedStart := len(leftLines) - len(pinnedBottom)
-	for _, h := range hits {
-		var visRow int
-		switch {
-		case h.pinned:
-			visRow = pinnedStart + h.row
-		case h.scroll:
-			visRow = h.row - topScroll
-		default:
-			continue
-		}
-		if visRow < 0 || visRow >= bodyH {
-			continue
-		}
-		g.hitBodyLine(visRow, 1, h.line, h.id, h.data)
-	}
-	if wideHits != nil {
-		wideHits(leftW, rightW, bodyH, topScroll)
-	}
-	body := lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(leftLines, "\n"), rightViewport)
-	return g.renderBottomKeybar(body, bar.status, bar.keys...)
-}
-
-func fitMiningColumn(lines []string, width int) []string {
-	for i := range lines {
-		lines[i] = ansi.Truncate(lines[i], width, "")
+		lines = append(lines, theme.Cyan.Render(fmt.Sprintf("EMP — PIRATES STALLED %.0fs", run.EMPRemaining)))
 	}
 	return lines
 }
 
-var asteroidSprites = [][]string{
-	{
-		"          .-~~~~~-.          ",
-		"       .-'         '-.       ",
-		"     .'   .--. .--.   '.     ",
-		"    /    /   V V   \\    \\    ",
-		"   |     \\    ^    /     |   ",
-		"    \\      '---'       /    ",
-		"     '.             .'     ",
-		"       '-._________.-'       ",
-	},
-	{
-		"         .-''''''-.         ",
-		"      .-'  _.._     '-.      ",
-		"    .'   .'    '.     '.    ",
-		"   /    /  .--.  \\      \\   ",
-		"  |    |  (____)  |      |  ",
-		"   \\    \\   __  /      /   ",
-		"    '.   '.__..__.'    .'    ",
-		"      '-.__________.-'      ",
-	},
-	{
-		"          .-~~~~-.          ",
-		"      _.-'   _    '-._      ",
-		"   .-'   .-'  '-.     '-.   ",
-		"  /    .'  .--.  '.     \\  ",
-		" |    |   (____)   |     | ",
-		"  \\    '.   __  .'     /  ",
-		"   '-.    '-....-'   .-'   ",
-		"      '-._          _.-'      ",
-	},
+// systemsColumn is the left column for the mining phases: SYSTEMS gauges and
+// HAUL, plus, when the layout is narrow, the THREAT strip and EVENTS.
+func (g *Game) systemsColumn(st *sim.State, run *sim.ActiveRun, ast *sim.Asteroid, l cockpitLayout, haulTitle string, haul []string) []string {
+	w := l.left
+	iw := w - 4
+	gs := g.systemGauges(st, run, ast)
+	haulH := len(haul) + 2
+	threatH := 0
+	if l.right == 0 {
+		threatH = 4
+	}
+	room := l.panelH - haulH - threatH - 2
+	if l.right == 0 {
+		room -= 3 // keep at least one event visible
+	}
+	tall, spaced := fitGauges(len(gs), room)
+	sysH := gaugeHeight(len(gs), tall, spaced) + 2
+	sys := box("SYSTEMS", "", w, sysH, g.gaugeRows(gs, iw, tall, spaced), theme.HexCyan)
+	if l.right > 0 {
+		return stack(w, l.panelH, sys, box(haulTitle, "UNSOLD", w, max(haulH, l.panelH-sysH), haul, theme.HexCyan))
+	}
+	haulBox := box(haulTitle, "UNSOLD", w, haulH, haul, theme.HexCyan)
+	threat := box("THREAT", "", w, threatH, g.threatLines(run, iw), theme.HexRed)
+	eventsH := l.panelH - sysH - haulH - threatH
+	if eventsH < 3 {
+		return stack(w, l.panelH, sys, threat, haulBox)
+	}
+	events := box("EVENTS", "", w, eventsH, g.journalLines(run, eventsH-2, iw), theme.HexCyan)
+	return stack(w, l.panelH, sys, threat, haulBox, events)
 }
 
-var pressurePointAnchors = [8]struct{ row, col int }{
-	{0, 15}, {1, 23}, {3, 27}, {6, 22}, {7, 10}, {4, 4}, {2, 7}, {3, 15},
+// threatColumn is the right column in the wide layout: radar and events.
+func (g *Game) threatColumn(run *sim.ActiveRun, l cockpitLayout) []string {
+	w := l.right
+	iw := w - 4
+	threatH := clampInt(l.panelH*11/20, 8, l.panelH-4)
+	radarH := threatH - 2 - 3
+	body := g.radar(run, iw, radarH)
+	body = append(body, "")
+	body = append(body, g.threatLines(run, iw)...)
+	threat := box("THREAT", "", w, threatH, body, theme.HexRed)
+	eventsH := l.panelH - threatH
+	events := box("EVENTS", "", w, eventsH, g.journalLines(run, eventsH-2, iw), theme.HexCyan)
+	return stack(w, l.panelH, threat, events)
 }
 
-// renderAsteroidField remains a test-friendly full-width wrapper around the
-// cockpit viewport used by the real mining layout.
-func (g *Game) renderAsteroidField(st *sim.State, run *sim.ActiveRun, height int) (string, bool) {
-	return g.renderAsteroidViewport(st, run, g.contentWidth(), height)
+func (g *Game) renderDrilling(st *sim.State, run *sim.ActiveRun, ast *sim.Asteroid) string {
+	l := g.cockpitLayout()
+	depleted := sim.RunDepleted(st, g.content, ast, run)
+	cargoFull := sim.RunCargoFull(st, g.content, run)
+	fuelDry := sim.FuelAmount(st, g.content) <= 0
+
+	left := g.systemsColumn(st, run, ast, l, "HAUL", g.haulLines(st, run, ast, l.left-4))
+	optical, active := g.opticalPanel(run, ast, "OPTICAL", theme.HexCyan, l.center, l.panelH, 1)
+	cols := [][]string{left, optical}
+	if l.right > 0 {
+		cols = append(cols, g.threatColumn(run, l))
+	}
+	rows := joinColumns(cols...)
+
+	w := g.contentWidth()
+	ascii := st.Settings.ASCIISafe
+	var segs []bannerSeg
+	bg := "#2a1a06"
+	bar := keybar{keys: []key.Binding{keys.Bail}}
+	switch {
+	case run.SkillCheck != nil:
+		sc := run.SkillCheck
+		left := math.Max(0, sc.Window-sc.Elapsed)
+		pct := 0.0
+		if sc.Window > 0 {
+			pct = clampF(100*left/sc.Window, 0, 100)
+		}
+		head := theme.Gold.Bold(true).Render(theme.Glyph("target", ascii) + " PRESSURE POINT ACTIVE")
+		if g.pulse() {
+			head = theme.White.Bold(true).Render(theme.Glyph("target", ascii) + " PRESSURE POINT ACTIVE")
+		}
+		barW := clampInt(w-62, 6, 30)
+		segs = []bannerSeg{
+			{text: head, id: "btn:skillcheck"},
+			{text: keycap("E", theme.HueGold) + theme.TxtStyle.Render(" FRACTURE"), id: "btn:skillcheck"},
+			{text: theme.Gauge(pct, barW, ascii, theme.RampTimer...) + " " + theme.Gold.Render(fmt.Sprintf("%.1fs", left))},
+		}
+		bar.keys = []key.Binding{keys.Fracture, keys.Bail}
+		bg = "#3a2a08"
+	case depleted:
+		segs = []bannerSeg{{text: theme.Green.Bold(true).Render("ROCK EMPTY")},
+			{text: theme.TxtStyle.Render("everything aboard is yours if you get home")}}
+		bar.keys = []key.Binding{keys.Depart}
+		bg = "#0c2a16"
+	case fuelDry:
+		segs = []bannerSeg{{text: theme.Red.Bold(true).Render("TANKS DRY")},
+			{text: theme.TxtStyle.Render("drill paused — decide now")}}
+		bar.status = theme.Red.Render("▼ TANKS DRY")
+		bg = "#2a0c12"
+	case cargoFull:
+		segs = []bannerSeg{{text: theme.Amber.Bold(true).Render("HOLD FULL")},
+			{text: theme.TxtStyle.Render("bail with the current load")}}
+		bar.status = theme.Amber.Render("HOLD FULL")
+	default:
+		segs = []bannerSeg{{text: theme.Amber.Bold(true).Render("DRILLING")},
+			{text: theme.DimStyle.Render("cargo is kept only if you escape")}}
+	}
+	action := keycap("Q", theme.HueAmber) + theme.Amber.Bold(true).Render(" BAIL")
+	if depleted {
+		action = keycap("Q", theme.HueGreen) + theme.Green.Bold(true).Render(" DEPART")
+	}
+	segs = append(segs, bannerSeg{text: action, id: "btn:bail"})
+	banner, hits := actionBanner(rightAlignLast(segs, w), w, bg)
+	if active {
+		g.addHit(l.left, bodyLineY(0), l.center, l.panelH, "btn:skillcheck", nil)
+	}
+	return g.runFrame(rows, banner, hits, bar)
 }
 
-// renderAsteroidViewport places the scanner and randomly selected ASCII
-// asteroid inside the large right-hand four-corner cockpit area. Only the
-// corners are drawn: the space between them stays open for the asteroid.
-func (g *Game) renderAsteroidViewport(st *sim.State, run *sim.ActiveRun, width, height int) (string, bool) {
-	if width < 4 || height < 3 {
-		return "", false
+// rightAlignLast pushes the final banner segment to the right edge by
+// padding the one before it.
+func rightAlignLast(segs []bannerSeg, w int) []bannerSeg {
+	if len(segs) < 2 {
+		return segs
 	}
-	innerW := width - 2
-	border := theme.Cyan
-	lines := make([]string, height)
-	lines[0] = border.Render("╭──") + strings.Repeat(" ", max(0, width-6)) + border.Render("──╮")
-	lines[height-1] = border.Render("╰──") + strings.Repeat(" ", max(0, width-6)) + border.Render("──╯")
-	if height > 3 {
-		lines[1] = border.Render("│") + strings.Repeat(" ", innerW) + border.Render("│")
-		lines[height-2] = border.Render("│") + strings.Repeat(" ", innerW) + border.Render("│")
+	used := 1
+	for _, s := range segs {
+		used += lipgloss.Width(s.text) + 2
 	}
-	for i := 1; i < height-1; i++ {
-		if lines[i] == "" {
-			lines[i] = strings.Repeat(" ", width)
-		}
+	if gap := w - used; gap > 0 {
+		i := len(segs) - 2
+		segs[i].text += strings.Repeat(" ", gap)
 	}
-
-	// Restore the scanner to the upper part of the right-hand viewport — the
-	// visual position called out in the original layout — rather than turning
-	// it into a left-column status line.
-	for row, scannerLine := range strings.Split(g.renderPirateRadar(run), "\n") {
-		if row+1 >= height-2 {
-			break
-		}
-		lines[row+1] = placeMiningViewportLine(scannerLine, width, 2, border)
-	}
-
-	sprite := asteroidSprites[run.AsteroidSprite%len(asteroidSprites)]
-	pointAt := make(map[[2]int]sim.PressurePointStatus, len(run.PressurePoints))
-	for _, point := range run.PressurePoints {
-		anchor := pressurePointAnchors[point.Position%len(pressurePointAnchors)]
-		pointAt[[2]int{anchor.row, anchor.col}] = point.Status
-	}
-	active := run.SkillCheck != nil
-	scannerH := len(strings.Split(g.renderPirateRadar(run), "\n"))
-	artStart := scannerH + 2
-	if available := height - 1 - artStart - len(sprite); available > 0 {
-		artStart += available / 2
-	}
-	for artRow, raw := range sprite {
-		row := artStart + artRow
-		if row >= height-2 {
-			break
-		}
-		art := g.renderAsteroidArt(raw, artRow, pointAt, st.Settings.ReducedMotion)
-		lines[row] = placeMiningViewportLine(art, width, max(0, (innerW-visibleWidth(art))/2), border)
-	}
-	return strings.Join(lines, "\n"), active
+	return segs
 }
 
-func placeMiningViewportLine(content string, width, desiredPad int, border lipgloss.Style) string {
-	innerW := width - 2
-	pad := min(max(0, desiredPad), max(0, innerW-visibleWidth(content)))
-	body := strings.Repeat(" ", pad) + content
-	body += strings.Repeat(" ", max(0, innerW-visibleWidth(body)))
-	return border.Render("│") + body + border.Render("│")
-}
-
-func (g *Game) renderAsteroidArt(line string, row int, points map[[2]int]sim.PressurePointStatus, reducedMotion bool) string {
-	var out strings.Builder
-	for col, ch := range []rune(line) {
-		status, hasPoint := points[[2]int{row, col}]
-		if !hasPoint {
-			out.WriteString(theme.DimStyle.Render(string(ch)))
-			continue
-		}
-		switch status {
-		case sim.PressurePointActive:
-			if !reducedMotion && g.tickCount%2 == 0 {
-				out.WriteString(theme.White.Bold(true).Render("*"))
-			} else {
-				out.WriteString(theme.Gold.Bold(true).Render("*"))
-			}
-		case sim.PressurePointHit:
-			out.WriteString(theme.Green.Bold(true).Render("+"))
-		case sim.PressurePointMissed:
-			out.WriteString(theme.Red.Bold(true).Render("x"))
-		default:
-			out.WriteString(theme.Violet.Render("o"))
-		}
-	}
-	return out.String()
-}
-
-func visibleWidth(s string) int {
-	// The artwork itself is ASCII; stripping its ANSI paint is therefore a
-	// simple and allocation-light way to preserve exact cockpit centering.
-	return len([]rune(ansi.Strip(s)))
-}
-
-const pirateRadarW = 16
-const pirateRadarH = 6
-
-// renderPirateRadar draws the bottom-right mining-screen radar scope: a
-// fixed player anchor and a red pirate blip that approaches from a
-// cosmetic, per-run fixed bearing as PirateDistance closes. The fuzzed ETA
-// range above it is the only arrival-time information ever shown — the
-// true PirateDistance/rate never appear as an exact number.
-func (g *Game) renderPirateRadar(run *sim.ActiveRun) string {
-	blackout := run.ActiveEvent != nil && run.ActiveEvent.Kind == sim.EventRadarBlackout
-	etaText := fmt.Sprintf("PIRATE ETA ~%.0f-%.0fs", run.PirateETAMin, run.PirateETAMax)
-	if run.JammerRemaining > 0 {
-		etaText = fmt.Sprintf("JAMMED %.0fs", run.JammerRemaining)
-	} else if blackout {
-		etaText = "CONTACT LOST — NO ETA"
-	}
-	if run.EMPActive {
-		etaText = fmt.Sprintf("EMP DELAY ~%.0fs", run.EMPRemaining)
-	}
-	etaLine := theme.GaugeStyle(100-run.PirateDistance, true).Render(etaText)
-
-	w, h := pirateRadarW, pirateRadarH
-	anchorCol, anchorRow := w/2, h-1
-	pirateCol := clampInt(int(run.PirateBearing*float64(w-1)), 0, w-1)
-	distPct := clampF(run.PirateDistance, 0, 100) / 100
-	pirateRow := clampInt(int((1-distPct)*float64(h-2)), 0, h-2)
-
-	lines := make([]string, 0, h+1)
-	lines = append(lines, etaLine)
-	for r := 0; r < h; r++ {
-		cells := make([]string, w)
-		for c := 0; c < w; c++ {
-			cells[c] = theme.DimStyle.Render("·")
-		}
-		if r == pirateRow {
-			cells[pirateCol] = theme.Red.Render("●")
-		}
-		if r == anchorRow {
-			cells[anchorCol] = theme.Cyan.Render("▲")
-		}
-		lines = append(lines, strings.Join(cells, ""))
-	}
-	return strings.Join(lines, "\n")
-}
-
-func (g *Game) renderTribute(st *sim.State, run *sim.ActiveRun, name string, tier, value int) string {
-	pirateName := "PIRATE"
-	if p := g.content.PirateByID(run.PirateID); p != nil {
-		pirateName = p.Name
-	}
-	title := theme.Red.Render(theme.Glyph("skull", st.Settings.ASCIISafe) + " " + pirateName + " TRANSMISSION")
+func (g *Game) renderTribute(st *sim.State, run *sim.ActiveRun, ast *sim.Asteroid) string {
+	l := g.cockpitLayout()
+	ascii := st.Settings.ASCIISafe
+	credit := theme.Glyph("credit", ascii)
+	pirateName := g.pirateName(run)
 	totalCargo := st.CargoValue + run.CargoValue
-	demand := int(float64(totalCargo) * g.content.Mining.TributeDemandPct)
-	if demand > totalCargo {
-		demand = totalCargo
-	}
-	remaining := g.content.Mining.TributeDecisionSeconds - run.TributeSecondsElapsed
-	if remaining < 0 {
-		remaining = 0
-	}
+	demand := min(totalCargo, int(float64(totalCargo)*g.content.Mining.TributeDemandPct))
+	remaining := math.Max(0, g.content.Mining.TributeDecisionSeconds-run.TributeSecondsElapsed)
 	armed := sim.HasWeapon(st)
-	lines := []string{
-		title,
-		"",
-		theme.TxtStyle.Render(fmt.Sprintf(`"Drop %s %d from all cargo aboard or we open your hull."`,
-			theme.Glyph("credit", st.Settings.ASCIISafe), demand)),
-		"",
-		fmt.Sprintf("ASTEROID  %s (%s %s)", theme.Gold.Render(name), g.content.Tiers.Glyphs[tier], g.content.Tiers.Labels[tier]),
-		fmt.Sprintf("CARGO ABOARD  %s %d", theme.Glyph("credit", st.Settings.ASCIISafe), totalCargo),
-		fmt.Sprintf("RETAIN AFTER DROP  %s %d", theme.Glyph("credit", st.Settings.ASCIISafe), totalCargo-demand),
+	odds := int(math.Round(sim.EstimateOddsForRun(st, g.content, run) * 100))
+
+	haul := []string{
+		theme.Gold.Bold(true).Render(credit+" "+commas(totalCargo)) + theme.DimStyle.Render(" aboard"),
+		theme.DimStyle.Render("keep ") + theme.Gold.Render(credit+" "+commas(totalCargo-demand)) + theme.DimStyle.Render(" if you pay"),
 	}
+	left := g.systemsColumn(st, run, ast, l, "AT STAKE", haul)
+
+	iw := l.center - 4
+	msg := []string{
+		theme.Red.Bold(true).Render(pirateName),
+		"",
+	}
+	msg = append(msg, wrapStyled(fmt.Sprintf(`"Drop %s %s from all cargo aboard or we open your hull."`, credit, commas(demand)), iw, theme.TxtStyle)...)
+	msg = append(msg, "",
+		spread(theme.DimStyle.Render("DEMAND"), theme.Red.Render(credit+" "+commas(demand)), iw),
+		spread(theme.DimStyle.Render("YOU KEEP"), theme.Gold.Render(credit+" "+commas(totalCargo-demand)), iw))
 	if p := g.content.PirateByID(run.PirateID); p != nil {
-		odds := int(math.Round(sim.EstimateOddsForRun(st, g.content, run) * 100))
-		bountyLine := fmt.Sprintf("BOUNTY %s %d", theme.Glyph("credit", st.Settings.ASCIISafe), p.Bounty)
+		msg = append(msg, spread(theme.DimStyle.Render("BOUNTY"), theme.Green.Render(credit+" "+commas(p.Bounty)), iw))
 		if armed {
-			bountyLine += fmt.Sprintf("   EST. ODDS %d%%", odds)
+			msg = append(msg, spread(theme.DimStyle.Render("EST. ODDS"), theme.Amber.Render(fmt.Sprintf("%d%%", odds)), iw))
 		}
-		lines = append(lines, theme.Amber.Render(bountyLine))
 	}
-	lines = append(lines,
-		theme.DimStyle.Render(fmt.Sprintf("decision timeout: %.0fs", remaining)),
-		"",
-	)
-	dropBtn := theme.Button("X", "DROP CARGO", "", true, theme.HueAmber)
-	refuseBtn := theme.Button("R", "REFUSE / RUN", "", true, theme.HueRed)
-	pinned := []string{dropBtn, refuseBtn}
-	hits := []miningHit{
-		{pinned: true, row: 0, line: dropBtn, id: "btn:tribute:accept", data: nil},
-		{pinned: true, row: 1, line: refuseBtn, id: "btn:tribute:refuse", data: nil},
+	timePct := 0.0
+	if g.content.Mining.TributeDecisionSeconds > 0 {
+		timePct = 100 * remaining / g.content.Mining.TributeDecisionSeconds
+	}
+	msg = append(msg, "", spread(theme.DimStyle.Render("DECIDE"), theme.Amber.Render(fmt.Sprintf("%.0fs", remaining)), iw),
+		theme.Gauge(timePct, iw, ascii, theme.RampTimer...))
+	center := box("TRANSMISSION", "", l.center, l.panelH, msg, theme.HexRed)
+	cols := [][]string{left, center}
+	if l.right > 0 {
+		cols = append(cols, g.threatColumn(run, l))
+	}
+
+	segs := []bannerSeg{
+		{text: keycap("X", theme.HueAmber) + theme.Amber.Bold(true).Render(" DROP CARGO"), id: "btn:tribute:accept"},
+		{text: keycap("R", theme.HueRed) + theme.Red.Bold(true).Render(" REFUSE / RUN"), id: "btn:tribute:refuse"},
 	}
 	bar := keybar{keys: []key.Binding{keys.Drop, keys.Refuse}}
-	fightBtn := ""
 	if armed {
-		odds := int(math.Round(sim.EstimateOddsForRun(st, g.content, run) * 100))
-		fightBtn = theme.Button("F", fmt.Sprintf("FIGHT — EST. ODDS %d%%", odds), "", true, theme.HueRed)
-		pinned = append(pinned, fightBtn)
-		hits = append(hits, miningHit{pinned: true, row: 2, line: fightBtn, id: "btn:tribute:fight", data: nil})
+		segs = append(segs, bannerSeg{text: keycap("F", theme.HueRed) + theme.Red.Bold(true).Render(fmt.Sprintf(" FIGHT %d%%", odds)), id: "btn:tribute:fight"})
 		bar.keys = append(bar.keys, keys.Fight)
 	}
-	_, rightW := g.miningColumnWidths()
-	bodyH := g.bodyHeight()
-	viewport, _ := g.renderAsteroidViewport(st, run, rightW, bodyH)
-	return g.renderMiningRunSplit(lines, pinned, viewport, bar, hits, nil)
+	banner, hits := actionBanner(segs, g.contentWidth(), "#2a0c12")
+	return g.runFrame(joinColumns(cols...), banner, hits, bar)
 }
 
-func (g *Game) renderEscape(st *sim.State, run *sim.ActiveRun, name string, tier int) string {
-	title := fmt.Sprintf("%s ESCAPE BURN — %s", theme.Glyph("diamond", st.Settings.ASCIISafe), name)
-	if run.UnderAttack {
-		title = theme.Glyph("skull", st.Settings.ASCIISafe) + " UNDER FIRE — " + name
-		if !st.Settings.ReducedMotion && g.tickCount%2 == 0 {
-			title = theme.Red.Bold(true).Render(title)
-		} else {
-			title = theme.Red.Render(title)
-		}
-	} else {
-		title = theme.Cyan.Render(title)
-	}
-
+func (g *Game) renderEscape(st *sim.State, run *sim.ActiveRun, ast *sim.Asteroid) string {
+	l := g.cockpitLayout()
+	ascii := st.Settings.ASCIISafe
 	pct := 0.0
 	if run.EscapeSecondsRequired > 0 {
 		pct = clampF(run.EscapeSecondsElapsed/run.EscapeSecondsRequired*100, 0, 100)
 	}
-	remaining := run.EscapeSecondsRequired - run.EscapeSecondsElapsed
-	if remaining < 0 {
-		remaining = 0
-	}
-	fuelAmount := sim.FuelAmount(st, g.content)
-	fuelPct := fuelAmount / sim.TankSize(st, g.content) * 100
-	hullPct := sim.HullPct(st, g.content)
+	remaining := math.Max(0, run.EscapeSecondsRequired-run.EscapeSecondsElapsed)
 
-	lines := []string{title}
-	if badge := g.renderEventBadge(st, run); badge != "" {
-		lines = append(lines, badge)
+	left := g.systemsColumn(st, run, ast, l, "HAUL", g.haulLines(st, run, ast, l.left-4))
+	title, accent := "ESCAPE BURN", theme.HexCyan
+	if run.UnderAttack {
+		title, accent = "UNDER FIRE", theme.HexRed
 	}
-	lines = append(lines,
-		"",
-		fmt.Sprintf("%s ESCAPE VECTOR %s %s (%.0fs left)",
-			theme.Glyph("drill", st.Settings.ASCIISafe),
-			theme.DrillBar(pct, 26),
-			theme.DrillStyle(pct).Render(fmt.Sprintf("%3.0f%%", pct)), remaining),
-		g.renderHullLine(st, hullPct, 26),
-		fmt.Sprintf("%s FUEL          %s %s",
-			theme.Glyph("fuel", st.Settings.ASCIISafe),
-			theme.FuelBar(fuelPct, 26),
-			theme.FuelStyle(fuelPct).Render(fmt.Sprintf("%.0f/%.0f %3.0f%%", fuelAmount, sim.TankSize(st, g.content), fuelPct))),
-		"",
-		fmt.Sprintf("CARGO VALUE IN HOLD  %s %s (not sold)",
-			theme.Glyph("credit", st.Settings.ASCIISafe), theme.Gold.Render(fmt.Sprintf("%d", run.CargoValue))),
-		"",
-		theme.DimStyle.Render("Ship is fleeing — no menu actions accepted."),
-	)
+	optical, _ := g.opticalPanel(run, ast, title, accent, l.center, l.panelH, 1-0.6*pct/100)
+	cols := [][]string{left, optical}
+	if l.right > 0 {
+		cols = append(cols, g.threatColumn(run, l))
+	}
+
+	w := g.contentWidth()
+	head := theme.Cyan.Bold(true).Render("ESCAPE VECTOR")
+	bg := "#06202a"
 	bar := keybar{status: theme.Cyan.Render("ESCAPING — NO INPUT ACCEPTED")}
 	if run.UnderAttack {
+		head = theme.Red.Bold(true).Render("UNDER FIRE")
+		if g.pulse() {
+			head = theme.White.Bold(true).Render("UNDER FIRE")
+		}
+		bg = "#2a0c12"
 		bar.status = theme.Red.Render("UNDER FIRE — HULL FALLING")
 	}
-	_, rightW := g.miningColumnWidths()
-	bodyH := g.bodyHeight()
-	viewport, _ := g.renderAsteroidViewport(st, run, rightW, bodyH)
-	return g.renderMiningRunSplit(lines, nil, viewport, bar, nil, nil)
+	gaugeW := clampInt(w-70, 8, 40)
+	segs := []bannerSeg{
+		{text: head},
+		{text: theme.Gauge(pct, gaugeW, ascii, theme.RampShield...) + " " + theme.Cyan.Render(fmt.Sprintf("%3.0f%% · %.0fs", pct, remaining))},
+		{text: theme.DimStyle.Render("no menu actions accepted")},
+	}
+	if run.UnderAttack {
+		segs = append([]bannerSeg{segs[0], {text: theme.Cyan.Render("ESCAPE VECTOR")}}, segs[1:]...)
+	}
+	banner, hits := actionBanner(segs, w, bg)
+	return g.runFrame(joinColumns(cols...), banner, hits, bar)
 }
 
-func (g *Game) renderHullLine(st *sim.State, hullPct float64, width int) string {
-	hullBar := theme.HullBar(hullPct, width)
-	shieldHP, shieldMax, shieldDamaged := sim.ShieldStatus(st, g.content)
-	shieldLabel := ""
-	if shieldMax > 0 {
-		shieldPct := shieldHP / shieldMax * 100
-		hullBar = theme.HullShieldBar(hullPct, shieldPct, width)
-		shieldLabel = theme.Cyan.Render(fmt.Sprintf(" SHIELD %.0f/%.0f", shieldHP, shieldMax))
-		if shieldDamaged {
-			shieldLabel += " " + theme.Red.Render("DAMAGED")
-		}
+// wrapStyled word-wraps plain text to w cells and styles each line.
+func wrapStyled(s string, w int, st lipgloss.Style) []string {
+	var out []string
+	for _, line := range strings.Split(ansi.Wordwrap(s, max(1, w), ""), "\n") {
+		out = append(out, st.Render(line))
 	}
-	return fmt.Sprintf("%s HULL         %s %s%s",
-		theme.Glyph("skull", st.Settings.ASCIISafe), hullBar,
-		theme.HullStyle(hullPct).Render(fmt.Sprintf("%3.0f%%", hullPct)), shieldLabel)
+	return out
 }
 
 func clampF(v, lo, hi float64) float64 {

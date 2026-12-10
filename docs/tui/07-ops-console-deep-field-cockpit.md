@@ -81,3 +81,46 @@ Drawing uses a small cell canvas (`canvas.go`) with a braille layer at 2×4
 dots per cell under opaque text; starfield dots yield to braille. ASCII-safe
 mode draws braille as `.` and uses ASCII glyphs; high contrast drops the
 starfield and the star's glow.
+
+## Cockpit runs
+
+Drilling, tribute, escape and combat share one layout: the tabs give way to a
+run strip (mode chip, target, credits, live cargo, run clock), three columns
+and an action banner above the keybar.
+
+| Width | Columns (min / weight) |
+| --- | --- |
+| 80–109 | SYSTEMS 34 / 2, scene 46 / 3; THREAT and EVENTS fold into strips under SYSTEMS |
+| 110–144 | SYSTEMS 32 / 2, scene 46 / 5, THREAT + EVENTS 32 / 2 |
+
+- **Systems**: shield, hull, fuel, hold and rock left as gauges, two rows each
+  when the height allows, one row otherwise. Gauges use eighth blocks, a Lip
+  Gloss `Blend1D` ramp per reading, and turn amber then red as hull or fuel
+  runs low. Below them, HAUL: the cut's value against the rock's, fracture
+  pips, belt collapse, fuel vein and EMP notes.
+- **Optical viewport**: the locked asteroid, lit from one side in half-block
+  pixels with craters and an ore vein tinted by rarity. Its shape comes from
+  the run's asteroid, and it shrinks as ore comes out and recedes during the
+  escape burn. Pressure points sit on its face: dormant `·`, hit `+`, missed
+  `x`, and the live one `◉` with an `E 1.9s` callout. A power outage darkens
+  it; hazards show as a strip across the top.
+- **Threat**: braille range rings with the pirate's blip on its fixed bearing,
+  the bearing, and the fuzzed ETA as a band on a track (never one exact time).
+  Blackout shows static; a jammer hides the blip.
+- **Events**: a journal the TUI keeps by comparing snapshots (pressure points,
+  hazards, hails, hull hits, a full hold). Display only.
+- **Tactical scope** (combat): range arcs from the ship, the firing band, the
+  pirate placed from the sim's bearing and range inside a reticle that
+  tightens with the firing solution. YOU (hull, shield, heat, missiles,
+  autocannon) and AT STAKE on the left; TARGET (hull, odds) and the combat log
+  on the right.
+- **Action banner**: one tinted strip with the actions that matter now, such as
+  `◉ PRESSURE POINT ACTIVE · E FRACTURE · timer · Q BAIL`, tribute's
+  `X DROP CARGO · R REFUSE / RUN · F FIGHT`, or the escape vector. Each action
+  is clickable.
+
+**Motion.** A 10 Hz `animMsg` loop runs only while a run is on screen and
+reduced motion is off; it stops itself when the run ends. Gauges ease to new
+readings on `harmonica` springs, the radar sweeps and the pressure point
+pulses. Without the loop (reduced motion, tests, captures) every gauge shows
+its exact reading. The sim's tick and the 1 Hz clock are unchanged.

@@ -89,6 +89,8 @@ func Glyph(name string, asciiSafe bool) string {
 			return "▣"
 		case "slot_jumpdrive":
 			return "◎"
+		case "target":
+			return "◉"
 		}
 		return "*"
 	}

@@ -46,7 +46,8 @@ func TestResponsiveFrameContract(t *testing.T) {
 func TestExactFlexAllocationsAtDocumentedBoundaries(t *testing.T) {
 	chart := []FlexSpec{{Min: 44, Weight: 3}, {Min: 36, Weight: 1}}
 	shipyard := []FlexSpec{{Min: 24, Weight: 3}, {Min: 32, Weight: 4}, {Min: 24, Weight: 3}}
-	mining := []FlexSpec{{Min: 46, Weight: 3}, {Min: 34, Weight: 2}}
+	mining := cockpitNarrowSpec
+	miningWide := cockpitWideSpec
 
 	cases := []struct {
 		width int
@@ -59,8 +60,10 @@ func TestExactFlexAllocationsAtDocumentedBoundaries(t *testing.T) {
 		{width: 144, spec: chart, want: []int{92, 52}},
 		{width: 80, spec: shipyard, want: []int{24, 32, 24}},
 		{width: 144, spec: shipyard, want: []int{43, 58, 43}},
-		{width: 80, spec: mining, want: []int{46, 34}},
-		{width: 144, spec: mining, want: []int{84, 60}},
+		{width: 80, spec: mining, want: []int{34, 46}},
+		{width: 109, spec: mining, want: []int{46, 63}},
+		{width: 110, spec: miningWide, want: []int{32, 46, 32}},
+		{width: 144, spec: miningWide, want: []int{40, 65, 39}},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("%d/%v", tc.width, tc.want), func(t *testing.T) {
@@ -100,8 +103,12 @@ func TestResponsivePaneMinimumsAndWeights(t *testing.T) {
 
 		t.Run(fmt.Sprintf("mining/%d", width), func(t *testing.T) {
 			g := newResponsiveTestGame(t, width, 40)
-			left, right := g.miningColumnWidths()
-			assertPaneContract(t, []int{left, right}, []int{46, 34}, []int{3, 2}, frameW)
+			left, center, right := cockpitColumns(g.contentWidth())
+			if right == 0 {
+				assertPaneContract(t, []int{left, center}, []int{34, 46}, []int{2, 3}, frameW)
+			} else {
+				assertPaneContract(t, []int{left, center, right}, []int{32, 46, 32}, []int{2, 5, 2}, frameW)
+			}
 		})
 	}
 }
@@ -367,7 +374,7 @@ func responsiveRenderVariants() []responsiveRenderVariant {
 			g.scr = scrBelt
 			return g
 		}},
-		{name: "mining-drilling", anchors: []string{"MINING SITE", "RESOURCE LEFT", "PIRATE ETA", "BAIL"}, build: func(t testing.TB, w, h int) *Game {
+		{name: "mining-drilling", anchors: []string{"SYSTEMS", "ROCK LEFT", "PIRATE ETA", "BAIL"}, build: func(t testing.TB, w, h int) *Game {
 			g := base(t, w, h)
 			startResponsiveTestRun(t, g)
 			return g
@@ -380,7 +387,7 @@ func responsiveRenderVariants() []responsiveRenderVariant {
 				run.MinedUnits = 1400
 			})
 		}},
-		{name: "mining-depleted", anchors: []string{"DEPART", "RESOURCE LEFT"}, build: func(t testing.TB, w, h int) *Game {
+		{name: "mining-depleted", anchors: []string{"DEPART", "ROCK LEFT"}, build: func(t testing.TB, w, h int) *Game {
 			return withResponsiveMiningRun(t, newResponsiveTestGame(t, w, h), func(_ *sim.State, run *sim.ActiveRun, ast *sim.Asteroid) {
 				run.ExtractedUnits = float64(ast.Volume)
 			})

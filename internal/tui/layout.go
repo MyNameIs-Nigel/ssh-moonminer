@@ -196,12 +196,6 @@ func shipyardPaneWidths(frameW int) (hangar, loadout, status int) {
 	return widths[0], widths[1], widths[2]
 }
 
-// miningRunPaneWidths allocates STATUS-ACTIONS / TACTICAL VIEWPORT (46/34 min, 3:2).
-func miningRunPaneWidths(frameW int) (left, right int) {
-	widths := mustAllocateFlex(frameW, []FlexSpec{{Min: 46, Weight: 3}, {Min: 34, Weight: 2}})
-	return widths[0], widths[1]
-}
-
 // clipFrameLine trims a styled line to frame display width with balanced ANSI.
 func clipFrameLine(line string, width int) string {
 	if width <= 0 {
