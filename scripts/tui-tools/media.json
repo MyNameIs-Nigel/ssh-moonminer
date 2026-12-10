@@ -1,0 +1,22 @@
+{
+  "stills": [
+    {
+      "out": "docs/media/mining.png",
+      "ansi": "scripts/tui-tools/mining.ans",
+      "size": "108x32",
+      "background": "#04101f",
+      "scale": 2
+    }
+  ],
+  "cards": [
+    {
+      "out": "docs/media/social-preview.png",
+      "screen": "docs/media/mining.png",
+      "title": "Moon Miner",
+      "tagline": "A roguelite asteroid mining game played over SSH.",
+      "points": ["Chart a course", "Mine asteroid belts", "Escape with your cargo"],
+      "accent": "#87ceff",
+      "window": "ssh ssharcade.dev · MOON MINER"
+    }
+  ]
+}
