@@ -4,6 +4,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/harmonica"
 )
 
@@ -85,6 +86,12 @@ func (g *Game) eased(key string, target float64) float64 {
 	}
 	v.target = target
 	return v.pos
+}
+
+// lowColour reports a client that announced fewer than 24-bit colours.
+// Unknown (tests, captures) counts as full colour.
+func (g *Game) lowColour() bool {
+	return g.colorProfile != colorprofile.Unknown && g.colorProfile < colorprofile.TrueColor
 }
 
 // pulse reports the on beat of a blink at about 2.5 Hz when animating, or

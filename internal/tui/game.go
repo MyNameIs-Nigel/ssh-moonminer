@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"github.com/charmbracelet/colorprofile"
 	"strings"
 	"time"
 
@@ -155,8 +156,9 @@ type Game struct {
 	combatIntroActive bool
 
 	// Cockpit animation (anim.go) and the run journal (cockpit_log.go).
-	anim    cockpitAnim
-	journal runJournal
+	anim         cockpitAnim
+	journal      runJournal
+	colorProfile colorprofile.Profile // from tea.ColorProfileMsg
 }
 
 // NewGame constructs the session UI.
@@ -313,6 +315,8 @@ func (g *Game) updateScreen(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds = append(cmds, listenSnaps(g.sess))
 	case animMsg:
 		cmds = append(cmds, g.stepAnim(m))
+	case tea.ColorProfileMsg:
+		g.colorProfile = m.Profile
 	case combatIntroDoneMsg:
 		g.combatIntroActive = false
 	case kickedMsg:

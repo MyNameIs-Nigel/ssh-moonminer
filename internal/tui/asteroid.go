@@ -21,11 +21,21 @@ var asteroidRamp = []string{"#050d18", "#142a42", "#2f5272", "#6f93b3", "#c9dcef
 // veinColour is the ore tint for each rarity tier; common rock has none.
 var veinColour = []string{"", theme.HexCyan, theme.HexViolet, theme.HexGold}
 
+// Over SSH most clients announce only 256 colours, and blended shades then
+// land on whatever palette entry is nearest: teal and purple casts on grey
+// rock. With fewer colours the rock is shaded in steps of exact xterm-256
+// entries instead, and veins are solid.
+var (
+	asteroidRamp256 = []string{"#121212", "#262626", "#3a3a3a", "#5f5f87", "#5f87af", "#87afd7", "#afd7ff"}
+	veinColour256   = []string{"", "#00d7ff", "#af87ff", "#ffd75f"}
+)
+
 type rockSpec struct {
 	cx, cy, r float64 // centre and radius in pixels
 	seed      int
 	vein      string
 	dim       float64 // 1 = lit normally; power outage darkens the scene
+	stepped   bool    // shade from asteroidRamp256 without blending
 }
 
 type crater struct{ x, y, r float64 }
@@ -69,6 +79,14 @@ func rockPixels(pw, ph int, s rockSpec) [][]string {
 			}
 			shade += (valueNoise(float64(x)*0.9, float64(y)*0.9, s.seed+5) - 0.5) * 0.12
 			shade *= s.dim
+			if s.stepped {
+				col := asteroidRamp256[clampInt(int(clampF(shade, 0, 1)*float64(len(asteroidRamp256))), 0, len(asteroidRamp256)-1)]
+				if s.vein != "" && lam > 0.12 && s.dim >= 1 && valueNoise(float64(x)*0.22, float64(y)*0.22, s.seed+11) > 0.8 {
+					col = s.vein
+				}
+				px[y][x] = col
+				continue
+			}
 			col := rampHex(asteroidRamp, shade)
 			if s.vein != "" && lam > 0.12 && s.dim >= 1 {
 				if v := valueNoise(float64(x)*0.22, float64(y)*0.22, s.seed+11); v > 0.7 {
@@ -168,13 +186,19 @@ func (g *Game) renderOptical(run *sim.ActiveRun, ast *sim.Asteroid, w, h int, sc
 		tier = ast.Tier
 		if ast.Volume > 0 {
 			remaining = clampF(1-sim.RunExtractedUnits(run)/float64(ast.Volume), 0, 1)
+			// Shrink in eighths: the rock redraws a few times per run rather
+			// than on every tick, which keeps the SSH stream small.
+			remaining = math.Ceil(remaining*8) / 8
 		}
 	}
 	pw, ph := w, h*2
 	r := math.Min(float64(pw), float64(ph)) * 0.40 * scale * (0.55 + 0.45*math.Sqrt(remaining))
-	spec := rockSpec{cx: float64(pw) / 2, cy: float64(ph) / 2, r: math.Max(2, r), seed: seed, dim: 1}
+	spec := rockSpec{cx: float64(pw) / 2, cy: float64(ph) / 2, r: math.Max(2, r), seed: seed, dim: 1, stepped: g.lowColour()}
 	if tier >= 0 && tier < len(veinColour) {
 		spec.vein = veinColour[tier]
+		if spec.stepped {
+			spec.vein = veinColour256[tier]
+		}
 	}
 	if run.ActiveEvent != nil && run.ActiveEvent.Kind == sim.EventPowerOutage {
 		spec.dim = 0.35

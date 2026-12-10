@@ -417,7 +417,7 @@ func (g *Game) beltFooterLines(st *sim.State) (lines []string, hits []beltFooter
 		}
 		scanLine := fmt.Sprintf("CONTACT: %s  DISTANCE %.1fkm  SCAN COST %s  TIME %s",
 			theme.White.Render(rock.Name), rock.Distance, scanFuelStr, scanTime)
-		scanBtn := theme.Button("S", "SCAN ASTEROID", "", true, theme.HueCyan)
+		scanBtn := theme.Button("E", "SCAN ASTEROID", "", true, theme.HueCyan)
 		return []string{"", scanLine, scanBtn, theme.DimStyle.Render("[V] VIEW  [Q] DOCK")},
 			[]beltFooterHit{{footerIdx: 2, label: scanBtn, id: "btn:scan", data: nil}}
 	}

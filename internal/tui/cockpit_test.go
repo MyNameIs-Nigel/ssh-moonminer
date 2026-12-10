@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
+
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mynameis-nigel/ssh-moonminer/internal/sim"
@@ -81,6 +84,24 @@ func TestCockpitASCIISafeAvoidsBlockArt(t *testing.T) {
 	for _, r := range []string{"▀", "▄", "█", "▌", "◉", "⠁"} {
 		if strings.Contains(out, r) {
 			t.Fatalf("ASCII-safe cockpit drew %q:\n%s", r, out)
+		}
+	}
+}
+
+func TestLowColourClientsGetASteppedRock(t *testing.T) {
+	g := newResponsiveTestGame(t, 100, 30)
+	_, run, ast := startResponsiveTestRun(t, g)
+	g.Update(tea.ColorProfileMsg{Profile: colorprofile.ANSI256})
+	c, _, _, _ := g.renderOptical(run, ast, 40, 16, 1)
+	allowed := map[string]bool{viewportBG: true, "": true}
+	for _, col := range append(asteroidRamp256, veinColour256...) {
+		allowed[col] = true
+	}
+	for i, cell := range c.cells {
+		if cell.r == "▀" || cell.r == "▄" {
+			if !allowed[cell.st.fg] || !allowed[cell.st.bg] {
+				t.Fatalf("cell %d uses blended colour fg=%s bg=%s on a 256-colour client", i, cell.st.fg, cell.st.bg)
+			}
 		}
 	}
 }

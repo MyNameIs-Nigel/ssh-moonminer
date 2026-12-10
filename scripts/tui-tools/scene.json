@@ -16,9 +16,9 @@
       "gone": "Chart \u2192 Belt"
     },
     {
-      "when": "B bails early",
+      "when": "Q bails early",
       "send": " ",
-      "gone": "B bails early"
+      "gone": "Q bails early"
     },
     {
       "when": "Pirates may demand",

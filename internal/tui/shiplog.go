@@ -139,7 +139,7 @@ func (g *Game) styleRunLogRest(rest string, r sim.RunRecord, outcome, sign strin
 var onboardPages = []string{
 	theme.TxtStyle.Render("Welcome, pilot. Mine the belts, bank credits, upgrade your ship."),
 	theme.TxtStyle.Render("Chart → Belt → Mine → Escape → Summary. You must leave manually."),
-	theme.TxtStyle.Render("B bails early (yellow); Enter departs once depleted (green)."),
+	theme.TxtStyle.Render("Q bails early with what you hold; Q departs once the rock is empty."),
 	theme.TxtStyle.Render("Pirates may demand tribute or attack — fleeing takes time, and"),
 	theme.TxtStyle.Render("hull loss can destroy your ship. Ships are lives — mine wisely."),
 }
