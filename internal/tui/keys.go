@@ -50,6 +50,9 @@ var keys = struct {
 	// Ops Console tabs and the port
 	Tabs, PortUse, PortBack key.Binding
 
+	// Star chart levels
+	ChartPrev, ChartNext, ChartZoom, ChartLeft, ChartRight, ChartOut key.Binding
+
 	// Scrolling views
 	PageUp, PageDown, Top, Bottom key.Binding
 
@@ -60,7 +63,7 @@ var keys = struct {
 
 	Up:         bind([]string{"up", "w"}, "↑/↓", "select"),
 	Down:       bind([]string{"down", "s"}, "↓", "down"),
-	Fly:        bind([]string{"enter", "space", " "}, "enter", "fly"),
+	Fly:        bind([]string{"enter", "space", " "}, "enter", "launch"),
 	ReturnBelt: bind([]string{"enter", "space", " "}, "enter", "return to belt"),
 	Refuel:     bind([]string{"f"}, "f", "refuel"),
 	Repair:     bind([]string{"r"}, "r", "repair"),
@@ -104,6 +107,13 @@ var keys = struct {
 	PortUse:  bind([]string{"enter", "space", " "}, "enter", "use"),
 	PortBack: bind([]string{"esc", "q"}, "esc", "chart"),
 
+	ChartPrev:  bind([]string{"left", "a", "up", "w"}, "←/→", "star"),
+	ChartNext:  bind([]string{"right", "d", "down", "s"}, "", ""),
+	ChartZoom:  bind([]string{"enter", "space", " "}, "enter", "rings"),
+	ChartLeft:  bind([]string{"left", "a"}, "←/→", "star"),
+	ChartRight: bind([]string{"right", "d"}, "", ""),
+	ChartOut:   bind([]string{"esc", "backspace"}, "esc", "stars"),
+
 	PageUp:   bind([]string{"pgup", "b"}, "pgup", "page up"),
 	PageDown: bind([]string{"pgdown", "f", "space", " "}, "pgdn", "page"),
 	Top:      bind([]string{"home", "g"}, "home", "top"),
@@ -113,6 +123,9 @@ var keys = struct {
 	SummaryDock: bind([]string{"q"}, "q", "dock at port"),
 	Respawn:     bind([]string{"enter", "e", "q"}, "enter", "respawn at dock"),
 }
+
+// ringHelp is a display-only binding: ↑/↓ step through a system's rings.
+var ringHelp = bind([]string{"up", "down"}, "↑/↓", "ring")
 
 // scroll is a display-only binding for screens whose ↑/↓ scroll.
 var scrollHelp = bind([]string{"up", "down"}, "↑/↓", "scroll")

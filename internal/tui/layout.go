@@ -180,9 +180,11 @@ func mustAllocateFlex(available int, specs []FlexSpec) []int {
 	return widths
 }
 
-// chartPaneWidths allocates the STAR CHART / PORT SERVICES split (40/40 min, 1:1).
+// chartPaneWidths allocates the star map / briefing card split, which the
+// port's services / detail panes share (44/36 min, 3:1): the map takes the
+// room and the card grows slowly.
 func chartPaneWidths(frameW int) (left, right int) {
-	widths := mustAllocateFlex(frameW, []FlexSpec{{Min: 40, Weight: 1}, {Min: 40, Weight: 1}})
+	widths := mustAllocateFlex(frameW, []FlexSpec{{Min: 44, Weight: 3}, {Min: 36, Weight: 1}})
 	return widths[0], widths[1]
 }
 

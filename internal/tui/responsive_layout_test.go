@@ -44,7 +44,7 @@ func TestResponsiveFrameContract(t *testing.T) {
 }
 
 func TestExactFlexAllocationsAtDocumentedBoundaries(t *testing.T) {
-	chart := []FlexSpec{{Min: 40, Weight: 1}, {Min: 40, Weight: 1}}
+	chart := []FlexSpec{{Min: 44, Weight: 3}, {Min: 36, Weight: 1}}
 	shipyard := []FlexSpec{{Min: 24, Weight: 3}, {Min: 32, Weight: 4}, {Min: 24, Weight: 3}}
 	mining := []FlexSpec{{Min: 46, Weight: 3}, {Min: 34, Weight: 2}}
 
@@ -53,10 +53,10 @@ func TestExactFlexAllocationsAtDocumentedBoundaries(t *testing.T) {
 		spec  []FlexSpec
 		want  []int
 	}{
-		{width: 80, spec: chart, want: []int{40, 40}},
-		{width: 81, spec: chart, want: []int{41, 40}},
-		{width: 82, spec: chart, want: []int{41, 41}},
-		{width: 144, spec: chart, want: []int{72, 72}},
+		{width: 80, spec: chart, want: []int{44, 36}},
+		{width: 81, spec: chart, want: []int{45, 36}},
+		{width: 82, spec: chart, want: []int{46, 36}},
+		{width: 144, spec: chart, want: []int{92, 52}},
 		{width: 80, spec: shipyard, want: []int{24, 32, 24}},
 		{width: 144, spec: shipyard, want: []int{43, 58, 43}},
 		{width: 80, spec: mining, want: []int{46, 34}},
@@ -83,7 +83,7 @@ func TestResponsivePaneMinimumsAndWeights(t *testing.T) {
 				t.Fatalf("chart rendered %d pane starts, want 2: %q", len(starts), ansiPlain(top))
 			}
 			panes := []int{starts[1] - starts[0], frameW - starts[1]}
-			assertPaneContract(t, panes, []int{40, 40}, []int{1, 1}, frameW)
+			assertPaneContract(t, panes, []int{44, 36}, []int{3, 1}, frameW)
 		})
 
 		t.Run(fmt.Sprintf("shipyard/%d", width), func(t *testing.T) {
@@ -148,7 +148,7 @@ func TestAccessibilityModesRespectFrameContract(t *testing.T) {
 				assertPhysicalBounds(t, out, vp.w, vp.h)
 				assertFrameGeometry(t, g, vp)
 				assertContentInsideFrame(t, out, g)
-				assertSemanticAnchors(t, out, "STAR CHART", "PORT SERVICES")
+				assertSemanticAnchors(t, out, "STAR CHART", "BRIEFING")
 			})
 		}
 	}
@@ -233,14 +233,26 @@ type responsiveRenderVariant struct {
 func responsiveRenderVariants() []responsiveRenderVariant {
 	base := func(t testing.TB, w, h int) *Game { return newResponsiveTestGame(t, w, h) }
 	variants := []responsiveRenderVariant{
-		{name: "chart-docked", anchors: []string{"STAR CHART", "PORT SERVICES", "SHIPYARD"}, build: base},
-		{name: "chart-locked-route", anchors: []string{"ERIDANI DRIFT", "LOCKED"}, build: func(t testing.TB, w, h int) *Game {
+		{name: "chart-docked", anchors: []string{"STAR CHART", "BRIEFING", "SHIPYARD", "launch"}, build: base},
+		{name: "chart-locked-route", anchors: []string{"CERES", "LOCKED", "buy nav permit"}, build: func(t testing.TB, w, h int) *Game {
 			g := base(t, w, h)
 			g.worldSel = 0
 			return g
 		}},
-		{name: "chart-unaffordable-services", anchors: []string{"REFUEL", "[R] REPAIR"}, build: func(t testing.TB, w, h int) *Game {
+		{name: "chart-stars", anchors: []string{"STAR CHART — STARS", "ERIDANI DRIFT", "NEEDS CLASS E", "▲ YOU"}, build: func(t testing.TB, w, h int) *Game {
 			g := base(t, w, h)
+			g.chartLevel = chartStars
+			g.starSel = 1
+			return g
+		}},
+		{name: "chart-remote-ring", anchors: []string{"ERIS", "NEED JUMP RATING CLASS E"}, build: func(t testing.TB, w, h int) *Game {
+			g := base(t, w, h)
+			g.selectSystem(1)
+			return g
+		}},
+		{name: "port-unaffordable-services", anchors: []string{"Refuel", "Repair hull"}, build: func(t testing.TB, w, h int) *Game {
+			g := base(t, w, h)
+			g.scr = scrPort
 			g.snap.State.Credits = 0
 			g.snap.State.Hull = 5
 			return g
@@ -258,9 +270,10 @@ func responsiveRenderVariants() []responsiveRenderVariant {
 			g.worldSel = 1
 			return g
 		}},
-		{name: "chart-belt-side", anchors: []string{"PORT SERVICES — OFFLINE", "RETURN TO BELT"}, build: func(t testing.TB, w, h int) *Game {
+		{name: "chart-belt-side", anchors: []string{"IN BELT", "return to belt", "HERE"}, build: func(t testing.TB, w, h int) *Game {
 			g := base(t, w, h)
 			departResponsiveTestGame(t, g)
+			g.worldSel = g.snap.State.WorldIdx
 			return g
 		}},
 		{name: "port-docked", anchors: []string{"PORT SERVICES", "Sell cargo", "Hauler ferry", "DOCKED"}, build: func(t testing.TB, w, h int) *Game {

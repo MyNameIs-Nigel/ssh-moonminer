@@ -27,6 +27,11 @@ type System struct {
 	Pressure          string   `toml:"pressure"`
 	Hostile           bool     `toml:"hostile"`
 	RequiredShipClass string   `toml:"required_ship_class"`
+	// MapX and MapY place the system on the star chart, each a fraction of
+	// the map from 0 (left/top) to 1 (right/bottom). Leaving every system at
+	// 0,0 lets the chart lay them out along a diagonal instead.
+	MapX float64 `toml:"map_x"`
+	MapY float64 `toml:"map_y"`
 }
 
 // World is one mineable destination on the star chart. The retained Go name
@@ -563,6 +568,9 @@ func (c *Content) validate() error {
 		systems[system.ID] = true
 	}
 	for _, system := range c.Systems {
+		if system.MapX < 0 || system.MapX > 1 || system.MapY < 0 || system.MapY > 1 {
+			return fmt.Errorf("content: system %q map position %.2f,%.2f must be within 0..1", system.ID, system.MapX, system.MapY)
+		}
 		if len(system.Links) == 0 {
 			return fmt.Errorf("content: system %q must have at least one outbound link", system.ID)
 		}

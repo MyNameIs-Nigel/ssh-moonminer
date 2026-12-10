@@ -130,6 +130,9 @@ The route list/details region and port-services region have equal priority:
 | CHART | 40 | 1 |
 | PORT / STATUS | 40 | 1 |
 
+> Superseded for the chart by [07](07-ops-console-deep-field-cockpit.md): the
+> star map and briefing card are 44/36 minimum with 3:1 flex.
+
 At 80 columns the result is 40/40; at 81 it is 41/40 because declaration
 order breaks the equal remainder; at 144 it is 72/72. Existing route and
 service actions remain unchanged. Additional height expands descriptions and

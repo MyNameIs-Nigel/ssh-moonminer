@@ -14,8 +14,10 @@
 > (port services, cosmetics, stations, run summary, death, ship's log).
 >
 > **v1.7 layout supersession:** [06-responsive-menu-overhaul.md](06-responsive-menu-overhaul.md)
-> owns frame sizing and responsive allocation. The chart is an exact 40/40
-> minimum split with equal flex; summary, death recap, settled death, and
+> owns frame sizing and responsive allocation. The chart layout is superseded
+> by [07-ops-console-deep-field-cockpit.md](07-ops-console-deep-field-cockpit.md):
+> a star map and briefing card (44/36 minimum, 3:1 flex), with port services on
+> their own tab; summary, death recap, settled death, and
 > Ship's Log are single-region body screens.
 
 ## Goal

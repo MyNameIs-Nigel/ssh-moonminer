@@ -101,6 +101,8 @@ type Game struct {
 	rockSel        int
 	logScroll      int
 	portSel        int
+	chartLevel     chartLevel
+	starSel        int
 
 	// Shipyard screen navigation state (internal/tui/shipyard.go).
 	shipyardPane      int

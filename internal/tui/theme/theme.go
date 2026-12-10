@@ -371,3 +371,24 @@ func Toast(text string, h Hue, maxW int, ascii bool) string {
 		Foreground(lipgloss.Color(whiteC)).Background(lipgloss.Color(surfaceC)).
 		Padding(0, 1).Render(text)
 }
+
+// Hex colours for cell-level drawing such as the star chart canvas.
+var (
+	HexBG        = bgC
+	HexLine      = lineC
+	HexText      = txtC
+	HexDim       = dimC
+	HexBright    = brightC
+	HexWhite     = whiteC
+	HexCyan      = cyanC
+	HexCyanDim   = cyanDimC
+	HexViolet    = violetC
+	HexVioletDim = violetDimC
+	HexGold      = goldC
+	HexGoldDim   = goldDimC
+	HexGreen     = greenC
+	HexRed       = redC
+	HexRedDim    = "#992a3a"
+	HexAmber     = amberC
+	HexSurface   = surfaceC
+)

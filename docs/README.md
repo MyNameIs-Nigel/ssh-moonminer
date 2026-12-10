@@ -269,6 +269,7 @@ unachievable.
 | [tui/04-theme-components-and-tweaks.md](tui/04-theme-components-and-tweaks.md) | Phosphor-blue theme, panel/bar components, Tweaks overlay |
 | [tui/05-shipyard-screen.md](tui/05-shipyard-screen.md) | Standalone cyber-futuristic Shipyard screen: hangar, loadout, power/mass meters |
 | [tui/06-responsive-menu-overhaul.md](tui/06-responsive-menu-overhaul.md) | **Authoritative v1.7 layout contract:** centered capped frame, shared allocator, responsive screen regions, overlays, clipping, hitboxes, and exhaustive test matrix |
+| [tui/07-ops-console-deep-field-cockpit.md](tui/07-ops-console-deep-field-cockpit.md) | Ops Console tabs, port, Deep Field star chart, cockpit runs; the overhaul built on Bubbles and Lip Gloss v2 |
 | [tests/01-sim-engine-tests.md](tests/01-sim-engine-tests.md) | Determinism, outcome tables, distribution + property tests |
 | [tests/02-server-integration-tests.md](tests/02-server-integration-tests.md) | In-process SSH client tests: auth, PTY, policy, shutdown |
 | [tests/03-tui-rendering-and-input-tests.md](tests/03-tui-rendering-and-input-tests.md) | Update-loop tests, golden renders, hitbox/mouse tests |

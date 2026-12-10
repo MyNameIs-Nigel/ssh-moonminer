@@ -302,8 +302,8 @@ func (g *Game) renderSaleTable(w int) []string {
 	out := strings.Split(t.View(), "\n")
 	out = append(out,
 		theme.LineStyle.Render(strings.Repeat("─", w)),
-		chartServiceValueRow("Total", theme.Gold.Bold(true).Render(credit+commas(sale)), w),
-		chartServiceValueRow("Balance after",
+		valueRow("Total", theme.Gold.Bold(true).Render(credit+commas(sale)), w),
+		valueRow("Balance after",
 			theme.DimStyle.Render(commas(st.Credits)+" → ")+theme.Gold.Render(commas(st.Credits+sale)), w))
 	return out
 }
@@ -341,4 +341,9 @@ func padLines(s string, n int) string {
 		lines[i] = pad + l
 	}
 	return strings.Join(lines, "\n")
+}
+
+// valueRow puts label at the left and amount flush right in width cells.
+func valueRow(label, amount string, width int) string {
+	return label + strings.Repeat(" ", max(0, width-lipgloss.Width(label)-lipgloss.Width(amount))) + amount
 }
