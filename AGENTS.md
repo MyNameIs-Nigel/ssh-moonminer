@@ -9,6 +9,7 @@ checkouts document shared identity and durability conventions.
 
 Work on a branch and open a PR against `main`. Publishing a release can deploy to production.
 Check `.github/workflows/release.yml` and `../ssh-arcadelobby/deploy/README.md` before release work.
+Merging to `main` deploys to **staging** (not production): after CI passes, `.github/workflows/staging.yml` builds the Dockerfile's `staging` target (no Litestream) for linux/arm64 and rolls it out with `scripts/deploy/remote-deploy-staging.sh` (no rollback). Keep `production` the last Dockerfile stage — release and CI builds name no target. `remote-deploy-staging.sh`, `test_deploy_staging.py` and `scripts/ci/check-staging-image.sh` are shared verbatim across the fleet.
 
 ## Commands
 
